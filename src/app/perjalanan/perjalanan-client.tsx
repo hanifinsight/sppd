@@ -146,10 +146,12 @@ export default function PerjalananClient({
   }), [trips, search, statusFilter]);
 
   const selectedYear = form.tanggal_berangkat ? Number(form.tanggal_berangkat.slice(0, 4)) : null;
-  const selectableActivities = selectedYear
-    ? activities.filter((row) => row.tahun === selectedYear)
-    : activities;
   const selectedActivity = activities.find((row) => row.id === form.kegiatan_id);
+  // Keep the current selection in the option list during every re-render.
+  // A year mismatch is validated on save; it must not silently blank the select.
+  const selectableActivities = selectedYear
+    ? activities.filter((row) => row.tahun === selectedYear || row.id === form.kegiatan_id)
+    : activities;
   const activityBudgets = budgets.filter((row) => row.kegiatan_id === form.kegiatan_id);
   const selectedBudget = activityBudgets.find((row) => row.id === form.anggaran_id) ?? activityBudgets[0];
   const selectedKpa = selectedActivity ? kpas.find((row) => row.bagian_id === selectedActivity.bagian_id) : undefined;
@@ -173,14 +175,9 @@ export default function PerjalananClient({
 
   function updateForm<K extends keyof TripForm>(key: K, value: TripForm[K]) {
     if (key === "tanggal_berangkat") {
-      const year = String(value).slice(0, 4);
-      setForm((current) => {
-        const activity = activities.find((row) => row.id === current.kegiatan_id);
-        if (activity && activity.tahun !== Number(year)) {
-          return { ...current, tanggal_berangkat: value as string, kegiatan_id: "", anggaran_id: "", penandatangan_sp_id: "" };
-        }
-        return { ...current, tanggal_berangkat: value as string };
-      });
+      // Changing a date must not reset the user's selected subactivity.
+      // A year mismatch is reported by saveDraft validation instead.
+      setForm((current) => ({ ...current, tanggal_berangkat: value as string }));
       return;
     }
     setForm((current) => ({ ...current, [key]: value }));
