@@ -7,13 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import type { ReactNode } from "react";
 import {
   ArrowUpRight, Building2, ChevronDown, LayoutDashboard, Plane,
-  Users, Wallet, Settings2, FileText, ChartNoAxesCombined, Menu, X, LogOut
+  Users, Wallet, Settings2, FileText, ChartNoAxesCombined, Menu, X, LogOut, Sparkles
 } from "lucide-react";
 
 type Props = {
   username: string;
   role: "admin" | "operator";
-  active?: "dashboard" | "perjalanan" | "dokumen" | "laporan";
+  active?: "dashboard" | "perjalanan" | "smart" | "dokumen" | "laporan";
   children: ReactNode;
 };
 
@@ -80,6 +80,7 @@ export default function PerjalananShell({ username, role, active = "perjalanan",
           <p>MENU UTAMA</p>
           <Link prefetch={false} className={"nav-item " + (active === "dashboard" ? "active" : "")} href="/dashboard"><LayoutDashboard size={18}/><span>Ringkasan</span></Link>
           <Link prefetch={false} className={"nav-item " + (active === "perjalanan" ? "active" : "")} href="/perjalanan"><Plane size={18}/><span>Perjalanan Dinas</span></Link>
+          <Link prefetch={false} className={"nav-item " + (active === "smart" ? "active" : "")} href="/perjalanan/smart"><Sparkles size={18}/><span>Smart SPPD</span><i>BARU</i></Link>
           <Link prefetch={false} className={"nav-item " + (active === "dokumen" ? "active" : "")} href="/dokumen"><FileText size={18}/><span>Dokumen SP & SPPD</span></Link>
           <Link prefetch={false} className={"nav-item " + (active === "laporan" ? "active" : "")} href="/laporan"><ChartNoAxesCombined size={18}/><span>Laporan</span></Link>
         </div>
@@ -118,7 +119,7 @@ export default function PerjalananShell({ username, role, active = "perjalanan",
             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             <span>Menu</span>
           </button>
-          <div className="breadcrumb">Workspace <span>/</span> <b>{active === "dashboard" ? "Ringkasan" : active === "dokumen" ? "Dokumen SP & SPPD" : active === "laporan" ? "Laporan" : "Perjalanan Dinas"}</b></div>
+          <div className="breadcrumb">Workspace <span>/</span> <b>{active === "dashboard" ? "Ringkasan" : active === "dokumen" ? "Dokumen SP & SPPD" : active === "laporan" ? "Laporan" : active === "smart" ? "Smart SPPD" : "Perjalanan Dinas"}</b></div>
           <div className="top-actions"><span className="master-admin-pill">{isAdmin ? "Administrator Global" : "Staf Admin Kegiatan"}</span><div className="profile-menu-wrap"><button type="button" className="top-avatar profile-trigger" aria-label="Menu profil" aria-haspopup="menu" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen((open) => !open)}>{isAdmin ? "AG" : "OP"}</button>{profileMenuOpen && <div className="profile-dropdown" role="menu"><div className="profile-dropdown-label">{username}<small>{isAdmin ? "Administrator Global" : "Staf Admin Kegiatan"}</small></div><button type="button" role="menuitem" onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut}><LogOut size={15}/> {signingOut ? "Keluar..." : "Keluar"}</button>{signOutError && <p className="profile-signout-error" role="alert">{signOutError}</p>}</div>}</div></div>
         </header>
         <div className="content master-content">{children}</div>
