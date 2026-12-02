@@ -38,6 +38,8 @@ export default function SmartSppdClient() {
     (person.name + " " + person.role).toLowerCase().includes(query.toLowerCase())
   ), [query]);
   const selectedPeople = samplePeople.filter((person) => participants.includes(person.id));
+  const invalidDateRange = Boolean(departure && returnDate && returnDate < departure);
+  const scheduleReady = Boolean(destination.trim() && departure && returnDate && !invalidDateRange);
   const steps = [
     { title: "Kegiatan", description: "Subkegiatan dan tujuan" },
     { title: "Jadwal", description: "Tanggal dan lokasi" },
@@ -54,7 +56,7 @@ export default function SmartSppdClient() {
   }
   function next() {
     if (step === 0 && !activity.trim()) return;
-    if (step === 1 && (!destination.trim() || !departure || !returnDate)) return;
+    if (step === 1 && !scheduleReady) return;
     if (step === 2 && participants.length === 0) return;
     setStep((current) => Math.min(3, current + 1));
   }
@@ -104,8 +106,9 @@ export default function SmartSppdClient() {
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Lokasi / tempat acara</span><input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Nama instansi atau lokasi kegiatan" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tanggal berangkat <span className="text-rose-500">*</span></span><input type="date" value={departure} onChange={(e) => setDeparture(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>
-              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tanggal kembali <span className="text-rose-500">*</span></span><input type="date" min={departure || undefined} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tanggal kembali <span className="text-rose-500">*</span></span><input type="date" min={departure || undefined} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} aria-invalid={invalidDateRange} className={`w-full rounded-lg border px-3 py-3 text-sm ${invalidDateRange ? "border-rose-400 focus:border-rose-500" : "border-slate-200"}`} /></label>
             </div>
+            {invalidDateRange ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">Tanggal kembali tidak boleh lebih awal daripada tanggal berangkat. Silakan periksa kembali jadwal perjalanan.</p> : <p className="text-xs text-slate-500">Tanggal kembali harus sama dengan atau setelah tanggal berangkat. Perjalanan satu hari diperbolehkan.</p>}
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Alat angkut</span><select value={transport} onChange={(e) => setTransport(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>Kendaraan dinas</option><option>Kendaraan umum</option><option>Kereta api</option><option>Pesawat</option></select></label>
           </div>}
 
@@ -140,7 +143,7 @@ export default function SmartSppdClient() {
 
           <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
             <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-30"><ArrowLeft size={15} /> Kembali</button>
-            {step < 3 ? <button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" disabled title="Penyimpanan belum diaktifkan pada prototype" className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500">Simpan rancangan <Check size={15} /></button>}
+            {step < 3 ? <button type="button" onClick={next} disabled={step === 1 && !scheduleReady} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" disabled title="Penyimpanan belum diaktifkan pada prototype" className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500">Simpan rancangan <Check size={15} /></button>}
           </div>
         </section>
 
