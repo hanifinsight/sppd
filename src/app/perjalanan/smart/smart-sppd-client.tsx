@@ -147,7 +147,7 @@ export default function SmartSppdClient() {
               </div>
             </div>
             {invalidDateRange ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{invalidEventRange ? "Tanggal selesai acara tidak boleh lebih awal dari tanggal mulai acara." : invalidDeparture ? "Tanggal berangkat harus sama dengan atau lebih awal dari tanggal mulai acara." : invalidReturn ? "Tanggal kembali harus sama dengan atau setelah tanggal selesai acara." : "Tanggal kembali tidak boleh lebih awal daripada tanggal berangkat."}</p> : <p className="text-xs text-slate-500">Tanggal perjalanan dapat disamakan dengan tanggal acara atau disesuaikan untuk mengakomodasi waktu tempuh.</p>}
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Alat angkut</span><select value={transport} onChange={(e) => setTransport(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>Kendaraan dinas</option><option>Kendaraan umum</option><option>Kereta api</option><option>Pesawat</option></select></label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Alat angkut</span><select value={transport} onChange={(e) => setTransport(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>Kendaraan dinas</option><option>Kendaraan pribadi</option><option>Kendaraan umum</option></select></label>
           </div>}
 
           {step === 2 && <div className="space-y-5">
