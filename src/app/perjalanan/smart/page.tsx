@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import PerjalananShell from "@/components/perjalanan-shell";
-import SmartSppdClient, { type ActivityOption, type EmployeeOption } from "./smart-sppd-client";
+import SmartSppdClient, { type ActivityOption } from "./smart-sppd-client";
 
 export const dynamic = "force-dynamic";
 
@@ -21,17 +21,11 @@ export default async function SmartSppdPage() {
   if (profile.role === "admin" && profile.pegawai_id !== null) redirect("/dashboard");
   if (profile.role === "operator" && !profile.pegawai_id) redirect("/dashboard");
 
-  const [activityResult, employeeResult] = await Promise.all([
-    supabase.from("kegiatan")
+  const activityResult = await supabase.from("kegiatan")
       .select("id,bagian_id,kode_subkegiatan,nama_subkegiatan,tahun_anggaran,aktif")
       .eq("aktif", true)
       .order("tahun_anggaran", { ascending: false })
-      .order("nama_subkegiatan", { ascending: true }),
-    supabase.from("pegawai")
-      .select("id,bagian_id,nama,nip,status_kepegawaian,pangkat_golongan,jabatan,aktif")
-      .eq("aktif", true)
-      .order("nama", { ascending: true }),
-  ]);
+      .order("nama_subkegiatan", { ascending: true });
 
   const activities: ActivityOption[] = (activityResult.data ?? []).map((row) => ({
     id: row.id,
@@ -40,22 +34,14 @@ export default async function SmartSppdPage() {
     nama: row.nama_subkegiatan ?? "",
     tahun: Number(row.tahun_anggaran),
   }));
-  const employees: EmployeeOption[] = (employeeResult.data ?? []).map((row) => ({
-    id: row.id,
-    nama: row.nama ?? "",
-    nip: row.nip ?? "",
-    jabatan: row.jabatan ?? "",
-    pangkat_golongan: row.pangkat_golongan ?? "",
-    status_kepegawaian: row.status_kepegawaian ?? "",
-    bagian_id: row.bagian_id,
-  }));
-  const dataError = activityResult.error || employeeResult.error
-    ? "Data master belum dapat dimuat seluruhnya. Periksa izin akses atau muat ulang halaman."
+  const dataError = activityResult.error
+    ? "Daftar subkegiatan belum dapat dimuat. Periksa izin akses atau muat ulang halaman."
     : "";
 
   return (
     <PerjalananShell username={profile.username ?? "Pengguna"} role={profile.role} active="smart">
-      <SmartSppdClient activities={activities} employees={employees} dataError={dataError} />
+      <SmartSppdClient activities={activities} employees={[]} dataError={dataError} />
     </PerjalananShell>
   );
 }
+
