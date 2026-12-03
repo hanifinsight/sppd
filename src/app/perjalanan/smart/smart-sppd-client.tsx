@@ -22,7 +22,7 @@ function shiftDate(value: string, days: number) {
 }
 
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number };
-export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; nip: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
+export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
 
 export default function SmartSppdClient({ activities, dataError }: { activities: ActivityOption[]; dataError: string }) {
   const [step, setStep] = useState(0);
@@ -73,7 +73,7 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
   }, [activity]);
 
   const filteredPeople = useMemo(() => employees.filter((person) =>
-    (person.nama + " " + person.nip + " " + person.jabatan).toLowerCase().includes(query.toLowerCase())
+    (person.nama + " " + person.jabatan + " " + (person.nama_bagian ?? "")).toLowerCase().includes(query.toLowerCase())
   ), [employees, query]);
   const selectedPeople = employees.filter((person) => participants.includes(person.id));
   const selectedActivity = activities.find((item) => item.id === activity);
@@ -182,7 +182,7 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><Users size={17} /> Peserta perjalanan</div><p className="text-xs text-slate-500">Peserta dapat berasal dari Bagian mana pun. Sistem tetap memeriksa status aktif dan benturan jadwal.</p></div>
             <div className="flex flex-wrap items-center gap-2"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama atau jabatan..." className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" /><button type="button" onClick={() => setParticipants(filteredPeople.map((person) => person.id))} disabled={employeeLoading || filteredPeople.length === 0} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">Pilih semua</button></div>
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {employeeLoading ? <div className="p-5 text-center text-sm text-slate-400">Memuat daftar pegawai dari seluruh Bagian...</div> : filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.nama_bagian || "Bagian belum diisi"} · {person.jabatan || person.pangkat_golongan || person.status_kepegawaian} · NIP {person.nip || "—"}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
+              {employeeLoading ? <div className="p-5 text-center text-sm text-slate-400">Memuat daftar pegawai dari seluruh Bagian...</div> : filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.nama_bagian || "Bagian belum diisi"} · {person.jabatan || person.pangkat_golongan || person.status_kepegawaian}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
               {!employeeLoading && filteredPeople.length === 0 && <div className="p-5 text-center text-sm text-slate-400">{employeeError || (activity ? "Tidak ada pegawai aktif yang cocok." : "Pilih subkegiatan terlebih dahulu.")}</div>}
             </div>
             <div className="text-xs text-slate-500">{participants.length} peserta dipilih dari master pegawai aktif lintas Bagian.</div>{employeeError && <p role="alert" className="text-xs text-rose-700">{employeeError}</p>}
