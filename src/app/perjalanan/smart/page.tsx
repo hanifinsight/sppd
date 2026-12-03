@@ -40,7 +40,7 @@ export default async function SmartSppdPage() {
 
   return (
     <PerjalananShell username={profile.username ?? "Pengguna"} role={profile.role} active="smart">
-      <SmartSppdClient activities={activities} employees={[]} dataError={dataError} />
+      <SmartSppdClient activities={activities} dataError={dataError} />
     </PerjalananShell>
   );
 }
