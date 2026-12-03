@@ -56,19 +56,22 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
     }
     setEmployeeLoading(true);
     const supabase = createClient();
-    supabase.rpc("sppd_daftar_pegawai_peserta", { p_kegiatan_id: activity })
-      .then(({ data, error }) => {
+    const loadEmployees = async () => {
+      try {
+        const { data, error } = await supabase.rpc("sppd_daftar_pegawai_peserta", { p_kegiatan_id: activity });
         if (!active) return;
         if (error) {
           setEmployeeError("Daftar pegawai lintas Bagian belum tersedia. Pastikan migrasi direktori peserta sudah diterapkan.");
           return;
         }
         setEmployees((data ?? []) as EmployeeOption[]);
-      })
-      .catch(() => {
+      } catch {
         if (active) setEmployeeError("Daftar pegawai belum dapat dimuat. Coba pilih kembali subkegiatan.");
-      })
-      .finally(() => { if (active) setEmployeeLoading(false); });
+      } finally {
+        if (active) setEmployeeLoading(false);
+      }
+    };
+    void loadEmployees();
     return () => { active = false; };
   }, [activity]);
 
