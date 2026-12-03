@@ -20,14 +20,10 @@ function shiftDate(value: string, days: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-const samplePeople = [
-  { id: "p1", name: "Contoh Pegawai 1", role: "Analis Kebijakan" },
-  { id: "p2", name: "Contoh Pegawai 2", role: "Pengadministrasi Perkantoran" },
-  { id: "p3", name: "Contoh Pegawai 3", role: "Pranata Komputer" },
-  { id: "p4", name: "Contoh Pegawai 4", role: "Pengelola Program" },
-];
+export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number };
+export type EmployeeOption = { id: string; bagian_id: string; nama: string; nip: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string };
 
-export default function SmartSppdClient() {
+export default function SmartSppdClient({ activities, employees, dataError }: { activities: ActivityOption[]; employees: EmployeeOption[]; dataError: string }) {
   const [step, setStep] = useState(0);
   const [activity, setActivity] = useState("");
   const [destination, setDestination] = useState("");
@@ -45,10 +41,11 @@ export default function SmartSppdClient() {
   const [transport, setTransport] = useState("Kendaraan dinas");
   const [showPreview, setShowPreview] = useState(false);
 
-  const filteredPeople = useMemo(() => samplePeople.filter((person) =>
-    (person.name + " " + person.role).toLowerCase().includes(query.toLowerCase())
-  ), [query]);
-  const selectedPeople = samplePeople.filter((person) => participants.includes(person.id));
+  const filteredPeople = useMemo(() => employees.filter((person) =>
+    (person.nama + " " + person.nip + " " + person.jabatan).toLowerCase().includes(query.toLowerCase())
+  ), [employees, query]);
+  const selectedPeople = employees.filter((person) => participants.includes(person.id));
+  const selectedActivity = activities.find((item) => item.id === activity);
   const departure = departureMode === "same" ? eventStart : customDeparture;
   const returnDate = returnMode === "same" ? eventEnd : customReturn;
   const invalidEventRange = Boolean(eventStart && eventEnd && eventEnd < eventStart);
@@ -71,7 +68,7 @@ export default function SmartSppdClient() {
     setParticipants((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
   function next() {
-    if (step === 0 && !activity.trim()) return;
+    if (step === 0 && !activity) return;
     if (step === 1 && !scheduleReady) return;
     if (step === 2 && participants.length === 0) return;
     setStep((current) => Math.min(3, current + 1));
@@ -87,11 +84,11 @@ export default function SmartSppdClient() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-800">Smart SPPD</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">Buat rancangan perjalanan dinas melalui langkah yang lebih ringkas dan terarah.</p>
         </div>
-        <div className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">Prototype · Belum terhubung database</div>
+        <div className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">Master data terhubung · Baca saja</div>
       </div>
 
       <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-blue-900">
-        <div className="flex gap-3"><Info size={18} className="mt-0.5 shrink-0" /><div><b>Mode demonstrasi.</b> Isian dan daftar pegawai di halaman ini hanya contoh untuk menguji alur dan tampilan. Belum ada data yang dibaca atau disimpan ke Supabase, dan tidak mengubah perjalanan dinas yang sudah ada.</div></div>
+        <div className="flex gap-3"><Info size={18} className="mt-0.5 shrink-0" /><div><b>Integrasi tahap 1.</b> Subkegiatan dan pegawai dibaca langsung dari master aplikasi. Smart SPPD belum menyimpan rancangan atau membuat dokumen SP/SPPD; data yang ada tidak diubah.</div></div>{dataError && <p role="alert" className="mt-2 text-xs text-rose-700">{dataError}</p>}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -108,12 +105,12 @@ export default function SmartSppdClient() {
 
           {step === 0 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><ClipboardList size={17} /> Informasi kegiatan</div><p className="text-xs text-slate-500">Tentukan kegiatan yang menjadi sumber pembiayaan perjalanan.</p></div>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Subkegiatan <span className="text-rose-500">*</span></span><input value={activity} onChange={(e) => setActivity(e.target.value)} placeholder="Contoh: Koordinasi pengendalian inflasi daerah" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Subkegiatan <span className="text-rose-500">*</span></span><select value={activity} onChange={(e) => setActivity(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"><option value="">Pilih subkegiatan...</option>{activities.map((item) => <option key={item.id} value={item.id}>{item.tahun} · {item.kode} · {item.nama}</option>)}</select>{activities.length === 0 && <span className="text-xs text-amber-700">Belum ada subkegiatan aktif yang dapat diakses.</span>}</label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tahun anggaran</span><select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>2026</option><option>2027</option></select></label>
+              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tahun anggaran</span><input readOnly value={selectedActivity?.tahun ?? ""} placeholder="Otomatis dari subkegiatan" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /></label>
               <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Jenis perjalanan</span><select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>Luar kota</option><option>Dalam kota</option></select></label>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-500">Pada integrasi nanti, pilihan subkegiatan, tahun anggaran, dan rekening akan diambil dari master kegiatan dan anggaran yang sudah ada.</div>
+            <div className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-500">Subkegiatan dan tahun anggaran diambil dari master aktif. Pemilihan rekening dan pemeriksaan pagu akan dihubungkan pada tahap berikutnya.</div>
           </div>}
 
           {step === 1 && <div className="space-y-5">
@@ -152,13 +149,12 @@ export default function SmartSppdClient() {
 
           {step === 2 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><Users size={17} /> Peserta perjalanan</div><p className="text-xs text-slate-500">Pilih lebih dari satu pegawai sekaligus.</p></div>
-            <div className="flex flex-wrap items-center gap-2"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama atau jabatan..." className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" /><button type="button" onClick={() => setParticipants(samplePeople.map((person) => person.id))} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Pilih semua</button></div>
+            <div className="flex flex-wrap items-center gap-2"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama atau jabatan..." className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" /><button type="button" onClick={() => setParticipants(filteredPeople.map((person) => person.id))} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Pilih semua</button></div>
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.name}</b><small className="text-xs text-slate-400">{person.role}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
+              {filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.jabatan || person.pangkat_golongan || person.status_kepegawaian} · NIP {person.nip || "—"}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
               {filteredPeople.length === 0 && <div className="p-5 text-center text-sm text-slate-400">Tidak ada hasil pencarian.</div>}
             </div>
-            <div className="text-xs text-slate-500">{participants.length} peserta dipilih · daftar ini hanya data contoh</div>
-            <button type="button" onClick={() => setParticipants(["p1", "p2"])} className="text-xs font-semibold text-emerald-700 hover:underline">Simulasikan salin peserta perjalanan sebelumnya</button>
+            <div className="text-xs text-slate-500">{participants.length} peserta dipilih dari master pegawai aktif.</div>
           </div>}
 
           {step === 3 && <div className="space-y-5">
@@ -166,7 +162,7 @@ export default function SmartSppdClient() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Tujuan</small><b className="mt-1 block text-sm text-slate-800">{destination || "Belum diisi"}</b></div>
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Tanggal acara</small><b className="mt-1 block text-sm text-slate-800">{eventStart || "—"} s.d. {eventEnd || "—"}</b><small className="mt-2 block text-xs text-slate-400">Perjalanan dinas</small><b className="mt-1 block text-sm text-slate-800">{departure || "—"} s.d. {returnDate || "—"}</b></div>
-              <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Subkegiatan</small><b className="mt-1 block text-sm text-slate-800">{activity || "Belum diisi"}</b></div>
+              <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Subkegiatan</small><b className="mt-1 block text-sm text-slate-800">{selectedActivity ? `${selectedActivity.kode} · ${selectedActivity.nama} (${selectedActivity.tahun})` : "Belum dipilih"}</b></div>
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Peserta</small><b className="mt-1 block text-sm text-slate-800">{participants.length} orang</b></div>
             </div>
             <div className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
@@ -176,7 +172,7 @@ export default function SmartSppdClient() {
               <p className="text-[11px] text-slate-500">Teks otomatis tetap dapat diedit dan harus diperiksa sebelum digunakan.</p>
             </div>
             <button type="button" onClick={() => setShowPreview((value) => !value)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><FileText size={15} /> {showPreview ? "Tutup" : "Lihat"} pratinjau ringkasan</button>
-            {showPreview && <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-800">Rancangan maksud perjalanan</b><p className="mt-2">{purpose}</p><p className="mt-2">Acara: {eventStart || "—"} s.d. {eventEnd || "—"}</p><p>Perjalanan dinas: {departure || "—"} s.d. {returnDate || "—"}</p><p>Tujuan: {destination || "—"} · Lokasi: {location || "—"} · Transportasi: {transport}</p><p>Peserta: {selectedPeople.map((person) => person.name).join(", ") || "—"}</p></div>}
+            {showPreview && <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-800">Rancangan maksud perjalanan</b><p className="mt-2">{purpose}</p><p className="mt-2">Acara: {eventStart || "—"} s.d. {eventEnd || "—"}</p><p>Perjalanan dinas: {departure || "—"} s.d. {returnDate || "—"}</p><p>Tujuan: {destination || "—"} · Lokasi: {location || "—"} · Transportasi: {transport}</p><p>Peserta: {selectedPeople.map((person) => person.nama).join(", ") || "—"}</p></div>}
           </div>}
 
           <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
@@ -199,7 +195,7 @@ export default function SmartSppdClient() {
             <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800"><CalendarDays size={17} /> Ringkasan progres</div>
             <div className="mb-2 flex items-center justify-between text-xs text-slate-500"><span>Langkah selesai</span><b className="text-slate-700">{step}/3</b></div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${(step / 3) * 100}%` }} /></div>
-            <p className="mt-3 text-xs leading-5 text-slate-500">Rancangan dapat ditinjau terlebih dahulu. Fitur simpan dan validasi resmi baru diaktifkan setelah tahap integrasi dan pengujian.</p>
+            <p className="mt-3 text-xs leading-5 text-slate-500">Rancangan memakai data master aktual. Fitur simpan, validasi anggaran, dan pembuatan dokumen akan diaktifkan setelah pemetaan ke alur existing selesai.</p>
           </div>
         </aside>
       </div>
