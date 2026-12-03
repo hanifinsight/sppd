@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, FileText,
   MapPin, Sparkles, Users, Wallet, WandSparkles, Info, CalendarDays
@@ -21,9 +22,9 @@ function shiftDate(value: string, days: number) {
 }
 
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number };
-export type EmployeeOption = { id: string; bagian_id: string; nama: string; nip: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string };
+export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; nip: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
 
-export default function SmartSppdClient({ activities, employees, dataError }: { activities: ActivityOption[]; employees: EmployeeOption[]; dataError: string }) {
+export default function SmartSppdClient({ activities, dataError }: { activities: ActivityOption[]; dataError: string }) {
   const [step, setStep] = useState(0);
   const [activity, setActivity] = useState("");
   const [destination, setDestination] = useState("");
@@ -37,9 +38,39 @@ export default function SmartSppdClient({ activities, employees, dataError }: { 
   const [template, setTemplate] = useState("Koordinasi");
   const [purpose, setPurpose] = useState(templates[0].text);
   const [query, setQuery] = useState("");
-  const [participants, setParticipants] = useState<string[]>(["p1"]);
+  const [participants, setParticipants] = useState<string[]>([]);
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [employeeLoading, setEmployeeLoading] = useState(false);
+  const [employeeError, setEmployeeError] = useState("");
   const [transport, setTransport] = useState("Kendaraan dinas");
   const [showPreview, setShowPreview] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setParticipants([]);
+    setEmployees([]);
+    setEmployeeError("");
+    if (!activity) {
+      setEmployeeLoading(false);
+      return () => { active = false; };
+    }
+    setEmployeeLoading(true);
+    const supabase = createClient();
+    supabase.rpc("sppd_daftar_pegawai_peserta", { p_kegiatan_id: activity })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setEmployeeError("Daftar pegawai lintas Bagian belum tersedia. Pastikan migrasi direktori peserta sudah diterapkan.");
+          return;
+        }
+        setEmployees((data ?? []) as EmployeeOption[]);
+      })
+      .catch(() => {
+        if (active) setEmployeeError("Daftar pegawai belum dapat dimuat. Coba pilih kembali subkegiatan.");
+      })
+      .finally(() => { if (active) setEmployeeLoading(false); });
+    return () => { active = false; };
+  }, [activity]);
 
   const filteredPeople = useMemo(() => employees.filter((person) =>
     (person.nama + " " + person.nip + " " + person.jabatan).toLowerCase().includes(query.toLowerCase())
@@ -148,13 +179,13 @@ export default function SmartSppdClient({ activities, employees, dataError }: { 
           </div>}
 
           {step === 2 && <div className="space-y-5">
-            <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><Users size={17} /> Peserta perjalanan</div><p className="text-xs text-slate-500">Pilih lebih dari satu pegawai sekaligus.</p></div>
+            <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><Users size={17} /> Peserta perjalanan</div><p className="text-xs text-slate-500">Peserta dapat berasal dari Bagian mana pun. Sistem tetap memeriksa status aktif dan benturan jadwal.</p></div>
             <div className="flex flex-wrap items-center gap-2"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama atau jabatan..." className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" /><button type="button" onClick={() => setParticipants(filteredPeople.map((person) => person.id))} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Pilih semua</button></div>
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.jabatan || person.pangkat_golongan || person.status_kepegawaian} · NIP {person.nip || "—"}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
-              {filteredPeople.length === 0 && <div className="p-5 text-center text-sm text-slate-400">Tidak ada hasil pencarian.</div>}
+              {filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.nama_bagian || "Bagian belum diisi"} · {person.jabatan || person.pangkat_golongan || person.status_kepegawaian} · NIP {person.nip || "—"}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
+              {!employeeLoading && filteredPeople.length === 0 && <div className="p-5 text-center text-sm text-slate-400">{employeeError || (activity ? "Tidak ada pegawai aktif yang cocok." : "Pilih subkegiatan terlebih dahulu.")}</div>}
             </div>
-            <div className="text-xs text-slate-500">{participants.length} peserta dipilih dari master pegawai aktif.</div>
+            <div className="text-xs text-slate-500">{participants.length} peserta dipilih dari master pegawai aktif lintas Bagian.</div>{employeeError && <p role="alert" className="text-xs text-rose-700">{employeeError}</p>}
           </div>}
 
           {step === 3 && <div className="space-y-5">
@@ -177,7 +208,7 @@ export default function SmartSppdClient({ activities, employees, dataError }: { 
 
           <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
             <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-30"><ArrowLeft size={15} /> Kembali</button>
-            {step < 3 ? <button type="button" onClick={next} disabled={step === 1 && !scheduleReady} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" disabled title="Penyimpanan belum diaktifkan pada prototype" className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500">Simpan rancangan <Check size={15} /></button>}
+            {step < 3 ? <button type="button" onClick={next} disabled={(step === 1 && !scheduleReady) || (step === 2 && (employeeLoading || participants.length === 0))} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" disabled title="Penyimpanan belum diaktifkan pada prototype" className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500">Simpan rancangan <Check size={15} /></button>}
           </div>
         </section>
 
