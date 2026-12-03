@@ -13,6 +13,13 @@ const templates = [
   { label: "Rapat", text: "Menghadiri rapat koordinasi dan membahas tindak lanjut pelaksanaan kegiatan." },
   { label: "Konsultasi", text: "Melaksanakan konsultasi dan koordinasi teknis terkait pelaksanaan tugas kedinasan." },
 ];
+function shiftDate(value: string, days: number) {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 const samplePeople = [
   { id: "p1", name: "Contoh Pegawai 1", role: "Analis Kebijakan" },
   { id: "p2", name: "Contoh Pegawai 2", role: "Pengadministrasi Perkantoran" },
@@ -25,8 +32,12 @@ export default function SmartSppdClient() {
   const [activity, setActivity] = useState("");
   const [destination, setDestination] = useState("");
   const [location, setLocation] = useState("");
-  const [departure, setDeparture] = useState("");
-  const [returnDate, setReturnDate] = useState("");
+  const [eventStart, setEventStart] = useState("");
+  const [eventEnd, setEventEnd] = useState("");
+  const [departureMode, setDepartureMode] = useState<"same" | "different">("same");
+  const [returnMode, setReturnMode] = useState<"same" | "different">("same");
+  const [customDeparture, setCustomDeparture] = useState("");
+  const [customReturn, setCustomReturn] = useState("");
   const [template, setTemplate] = useState("Koordinasi");
   const [purpose, setPurpose] = useState(templates[0].text);
   const [query, setQuery] = useState("");
@@ -38,8 +49,13 @@ export default function SmartSppdClient() {
     (person.name + " " + person.role).toLowerCase().includes(query.toLowerCase())
   ), [query]);
   const selectedPeople = samplePeople.filter((person) => participants.includes(person.id));
-  const invalidDateRange = Boolean(departure && returnDate && returnDate < departure);
-  const scheduleReady = Boolean(destination.trim() && departure && returnDate && !invalidDateRange);
+  const departure = departureMode === "same" ? eventStart : customDeparture;
+  const returnDate = returnMode === "same" ? eventEnd : customReturn;
+  const invalidEventRange = Boolean(eventStart && eventEnd && eventEnd < eventStart);
+  const invalidDeparture = Boolean(departureMode === "different" && eventStart && customDeparture && customDeparture > eventStart);
+  const invalidReturn = Boolean(returnMode === "different" && eventEnd && customReturn && customReturn < eventEnd);
+  const invalidDateRange = invalidEventRange || invalidDeparture || invalidReturn || Boolean(departure && returnDate && returnDate < departure);
+  const scheduleReady = Boolean(destination.trim() && eventStart && eventEnd && departure && returnDate && !invalidDateRange);
   const steps = [
     { title: "Kegiatan", description: "Subkegiatan dan tujuan" },
     { title: "Jadwal", description: "Tanggal dan lokasi" },
@@ -104,11 +120,33 @@ export default function SmartSppdClient() {
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><MapPin size={17} /> Jadwal dan tujuan</div><p className="text-xs text-slate-500">Masukkan informasi pokok perjalanan dinas.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tempat tujuan <span className="text-rose-500">*</span></span><input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Contoh: Semarang" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Lokasi / tempat acara</span><input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Nama instansi atau lokasi kegiatan" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tanggal berangkat <span className="text-rose-500">*</span></span><input type="date" value={departure} onChange={(e) => setDeparture(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>
-              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tanggal kembali <span className="text-rose-500">*</span></span><input type="date" min={departure || undefined} value={returnDate} onChange={(e) => setReturnDate(e.target.value)} aria-invalid={invalidDateRange} className={`w-full rounded-lg border px-3 py-3 text-sm ${invalidDateRange ? "border-rose-400 focus:border-rose-500" : "border-slate-200"}`} /></label>
+            <div className="rounded-xl border border-slate-200 p-4">
+              <div className="mb-3 text-sm font-semibold text-slate-800">Tanggal pelaksanaan acara</div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Acara mulai <span className="text-rose-500">*</span></span><input type="date" value={eventStart} onChange={(e) => setEventStart(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>
+                <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Acara selesai <span className="text-rose-500">*</span></span><input type="date" min={eventStart || undefined} value={eventEnd} onChange={(e) => setEventEnd(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>
+              </div>
             </div>
-            {invalidDateRange ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">Tanggal kembali tidak boleh lebih awal daripada tanggal berangkat. Silakan periksa kembali jadwal perjalanan.</p> : <p className="text-xs text-slate-500">Tanggal kembali harus sama dengan atau setelah tanggal berangkat. Perjalanan satu hari diperbolehkan.</p>}
+            <div className="space-y-4 rounded-xl border border-slate-200 p-4">
+              <div className="text-sm font-semibold text-slate-800">Tanggal perjalanan dinas</div>
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-600">Tanggal berangkat</div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setDepartureMode("same")} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${departureMode === "same" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}>Sama dengan acara</button>
+                  <button type="button" onClick={() => { setDepartureMode("different"); if (!customDeparture && eventStart) setCustomDeparture(shiftDate(eventStart, -1)); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${departureMode === "different" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}>Berangkat lebih awal</button>
+                </div>
+                {departureMode === "same" ? <p className="text-xs text-slate-500">Berangkat pada {eventStart || "tanggal mulai acara"}.</p> : <label className="block space-y-1.5"><span className="text-xs text-slate-600">Pilih tanggal berangkat</span><input type="date" value={customDeparture} max={eventStart || undefined} onChange={(e) => setCustomDeparture(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>}
+              </div>
+              <div className="space-y-2 border-t border-slate-100 pt-4">
+                <div className="text-xs font-semibold text-slate-600">Tanggal kembali</div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setReturnMode("same")} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${returnMode === "same" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}>Sama dengan acara</button>
+                  <button type="button" onClick={() => { setReturnMode("different"); if (!customReturn && eventEnd) setCustomReturn(shiftDate(eventEnd, 1)); }} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${returnMode === "different" ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}>Pulang setelah acara</button>
+                </div>
+                {returnMode === "same" ? <p className="text-xs text-slate-500">Kembali pada {eventEnd || "tanggal selesai acara"}.</p> : <label className="block space-y-1.5"><span className="text-xs text-slate-600">Pilih tanggal kembali</span><input type="date" value={customReturn} min={eventEnd || undefined} onChange={(e) => setCustomReturn(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>}
+              </div>
+            </div>
+            {invalidDateRange ? <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{invalidEventRange ? "Tanggal selesai acara tidak boleh lebih awal dari tanggal mulai acara." : invalidDeparture ? "Tanggal berangkat harus sama dengan atau lebih awal dari tanggal mulai acara." : invalidReturn ? "Tanggal kembali harus sama dengan atau setelah tanggal selesai acara." : "Tanggal kembali tidak boleh lebih awal daripada tanggal berangkat."}</p> : <p className="text-xs text-slate-500">Tanggal perjalanan dapat disamakan dengan tanggal acara atau disesuaikan untuk mengakomodasi waktu tempuh.</p>}
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Alat angkut</span><select value={transport} onChange={(e) => setTransport(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>Kendaraan dinas</option><option>Kendaraan umum</option><option>Kereta api</option><option>Pesawat</option></select></label>
           </div>}
 
@@ -127,7 +165,7 @@ export default function SmartSppdClient() {
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><CheckCircle2 size={17} /> Periksa rancangan</div><p className="text-xs text-slate-500">Tinjau ringkasan dan susun maksud perjalanan.</p></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Tujuan</small><b className="mt-1 block text-sm text-slate-800">{destination || "Belum diisi"}</b></div>
-              <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Tanggal</small><b className="mt-1 block text-sm text-slate-800">{departure || "—"} s.d. {returnDate || "—"}</b></div>
+              <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Tanggal acara</small><b className="mt-1 block text-sm text-slate-800">{eventStart || "—"} s.d. {eventEnd || "—"}</b><small className="mt-2 block text-xs text-slate-400">Perjalanan dinas</small><b className="mt-1 block text-sm text-slate-800">{departure || "—"} s.d. {returnDate || "—"}</b></div>
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Subkegiatan</small><b className="mt-1 block text-sm text-slate-800">{activity || "Belum diisi"}</b></div>
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Peserta</small><b className="mt-1 block text-sm text-slate-800">{participants.length} orang</b></div>
             </div>
@@ -138,7 +176,7 @@ export default function SmartSppdClient() {
               <p className="text-[11px] text-slate-500">Teks otomatis tetap dapat diedit dan harus diperiksa sebelum digunakan.</p>
             </div>
             <button type="button" onClick={() => setShowPreview((value) => !value)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><FileText size={15} /> {showPreview ? "Tutup" : "Lihat"} pratinjau ringkasan</button>
-            {showPreview && <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-800">Rancangan maksud perjalanan</b><p className="mt-2">{purpose}</p><p className="mt-2">Tujuan: {destination || "—"} · Lokasi: {location || "—"} · Transportasi: {transport}</p><p>Peserta: {selectedPeople.map((person) => person.name).join(", ") || "—"}</p></div>}
+            {showPreview && <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-800">Rancangan maksud perjalanan</b><p className="mt-2">{purpose}</p><p className="mt-2">Acara: {eventStart || "—"} s.d. {eventEnd || "—"}</p><p>Perjalanan dinas: {departure || "—"} s.d. {returnDate || "—"}</p><p>Tujuan: {destination || "—"} · Lokasi: {location || "—"} · Transportasi: {transport}</p><p>Peserta: {selectedPeople.map((person) => person.name).join(", ") || "—"}</p></div>}
           </div>}
 
           <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
