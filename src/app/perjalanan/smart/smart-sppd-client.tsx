@@ -91,7 +91,6 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
   const selectedActivity = activities.find((item) => item.id === activity);
   const activityBudgets = budgets.filter((item) => item.kegiatan_id === activity);
   const selectedBudget = activityBudgets.find((item) => item.id === budgetId) ?? activityBudgets[0];
-  const travelType = selectedBudget?.kode_rekening === "5.1.02.04.001.00003" ? "Dalam kota" : selectedBudget ? "Luar kota" : "";
   const departure = departureMode === "same" ? eventStart : customDeparture;
   const returnDate = returnMode === "same" ? eventEnd : customReturn;
   const invalidEventRange = Boolean(eventStart && eventEnd && eventEnd < eventStart);
@@ -207,10 +206,7 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
           {step === 0 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><ClipboardList size={17} /> Informasi kegiatan</div><p className="text-xs text-slate-500">Tentukan kegiatan yang menjadi sumber pembiayaan perjalanan.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Subkegiatan <span className="text-rose-500">*</span></span><select value={activity} onChange={(e) => { setActivity(e.target.value); setBudgetId(""); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"><option value="">Pilih subkegiatan...</option>{activities.map((item) => <option key={item.id} value={item.id}>{item.tahun} · {item.kode} · {item.nama}</option>)}</select>{activities.length === 0 && <span className="text-xs text-amber-700">Belum ada subkegiatan aktif yang dapat diakses.</span>}</label>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tahun anggaran</span><input readOnly value={selectedActivity?.tahun ?? ""} placeholder="Otomatis dari subkegiatan" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /></label>
-              <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Jenis perjalanan</span><input readOnly value={travelType} placeholder="Otomatis mengikuti rekening" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700" /><span className="text-[11px] text-slate-400">Ditentukan otomatis dari rekening / alokasi anggaran.</span></label>
-            </div>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tahun anggaran</span><input readOnly value={selectedActivity?.tahun ?? ""} placeholder="Otomatis dari subkegiatan" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /></label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Rekening / alokasi anggaran <span className="text-rose-500">*</span></span><select value={budgetId || selectedBudget?.id || ""} onChange={(e) => setBudgetId(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Pilih anggaran...</option>{activityBudgets.map((item) => <option key={item.id} value={item.id}>{item.nama_rekening} · Pagu awal Rp{item.pagu_awal.toLocaleString("id-ID")}</option>)}</select>{activity && activityBudgets.length === 0 && <span className="text-xs text-rose-700">Belum ada anggaran aktif untuk subkegiatan ini.</span>}</label>
           </div>}
 
