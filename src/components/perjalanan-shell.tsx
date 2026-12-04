@@ -80,7 +80,6 @@ export default function PerjalananShell({ username, role, active = "perjalanan",
           <p>MENU UTAMA</p>
           <Link prefetch={false} className={"nav-item " + (active === "dashboard" ? "active" : "")} href="/dashboard"><LayoutDashboard size={18}/><span>Ringkasan</span></Link>
           <Link prefetch={false} className={"nav-item " + (active === "perjalanan" ? "active" : "")} href="/perjalanan"><Plane size={18}/><span>Perjalanan Dinas</span></Link>
-          <Link prefetch={false} className={"nav-item " + (active === "smart" ? "active" : "")} href="/perjalanan/smart"><Sparkles size={18}/><span>Smart SPPD</span><i>BARU</i></Link>
           <Link prefetch={false} className={"nav-item " + (active === "dokumen" ? "active" : "")} href="/dokumen"><FileText size={18}/><span>Dokumen SP & SPPD</span></Link>
           <Link prefetch={false} className={"nav-item " + (active === "laporan" ? "active" : "")} href="/laporan"><ChartNoAxesCombined size={18}/><span>Laporan</span></Link>
         </div>
