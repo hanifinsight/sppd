@@ -26,7 +26,7 @@ export type ActivityOption = { id: string; bagian_id: string; kode: string; nama
 export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
 type BudgetOption = { id: string; kegiatan_id: string; pagu_awal: number; kode_rekening: string; nama_rekening: string };
 type RateOption = { tahun: number; kelompok: string; provinsi: string; nominal: number; satuan: string };
-type DraftOption = { id: string; kegiatan_id: string; anggaran_id: string; jenis_perjalanan: string; tanggal_acara_mulai: string; tanggal_acara_selesai: string; lokasi_acara: string; maksud_perjalanan: string; tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string; tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string; peserta_ids: string[]; created_at: string };
+type DraftOption = { id: string; kegiatan_id: string; anggaran_id: string; jenis_perjalanan: string; tanggal_acara_mulai: string; tanggal_acara_selesai: string; lokasi_acara: string; maksud_perjalanan: string; tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string; tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string; peserta_ids: string[]; bbm: number; tol: number; penginapan: number; created_at: string };
 
 export default function SmartSppdClient({ activities, budgets, rates, initialDrafts, dataError }: { activities: ActivityOption[]; budgets: BudgetOption[]; rates: RateOption[]; initialDrafts: DraftOption[]; dataError: string }) {
   const [step, setStep] = useState(0);
@@ -57,6 +57,9 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
   const [conflictLoading, setConflictLoading] = useState(false);
   const [conflictError, setConflictError] = useState("");
   const [transport, setTransport] = useState("Kendaraan dinas");
+  const [bbm, setBbm] = useState("0");
+  const [tol, setTol] = useState("0");
+  const [penginapan, setPenginapan] = useState("0");
   const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
@@ -165,7 +168,7 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
     setReturnMode(draft.tanggal_kembali === draft.tanggal_acara_selesai ? "same" : "different");
     setCustomDeparture(draft.tanggal_berangkat ?? ""); setCustomReturn(draft.tanggal_kembali ?? "");
     setPurpose(draft.maksud_perjalanan ?? ""); setTransport(draft.alat_angkut ?? "Kendaraan dinas");
-    setParticipants(draft.peserta_ids ?? []); setStep(0); setSaveMessage(""); setSaveError("");
+    setParticipants(draft.peserta_ids ?? []); setBbm(String(draft.bbm ?? 0)); setTol(String(draft.tol ?? 0)); setPenginapan(String(draft.penginapan ?? 0)); setStep(0); setSaveMessage(""); setSaveError("");
   }
   function chooseTemplate(value: string) {
     setTemplate(value);
@@ -180,6 +183,7 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
     if (!selectedBudget) return setSaveError("Subkegiatan ini belum memiliki alokasi anggaran aktif.");
     if (!provinceOptions.includes(province)) return setSaveError("Pilih kategori provinsi sesuai standar uang harian tahun anggaran.");
     if (!purpose.trim()) return setSaveError("Maksud perjalanan wajib diisi.");
+    if ([bbm,tol,penginapan].some((value) => !Number.isFinite(Number(value)) || Number(value) < 0)) return setSaveError("Biaya BBM, tol, dan penginapan harus berupa angka nol atau lebih.");
     if (!eventStart || !eventEnd || !departure || !returnDate || !scheduleReady) return setSaveError("Lengkapi jadwal, asal, tujuan, lokasi acara, dan provinsi tujuan.");
     if (departure > eventStart || returnDate < eventEnd || returnDate < departure) return setSaveError("Rentang tanggal perjalanan tidak sesuai dengan tanggal acara.");
     if (participants.length === 0) return setSaveError("Pilih minimal satu peserta.");
@@ -205,7 +209,7 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
           lokasi_acara: location.trim(), maksud_perjalanan: purpose.trim(), tempat_berangkat: "Kajen, Kabupaten Pekalongan",
           tempat_tujuan: destination.trim(), provinsi_tujuan: province, tanggal_berangkat: departure,
           tanggal_kembali: returnDate, alat_angkut: transport },
-        peserta: participants.map((pegawai_id) => ({pegawai_id})), pengikut: [], biaya: {bbm:0,tol:0,penginapan:0}
+        peserta: participants.map((pegawai_id) => ({pegawai_id})), pengikut: [], biaya: {bbm:Number(bbm || 0),tol:Number(tol || 0),penginapan:Number(penginapan || 0)}
       };
       const { data, error } = await supabase.rpc("sppd_simpan_draft", { p_payload: payload, p_perjalanan_id: editingDraftId });
       if (error) throw new Error(error.message);
@@ -215,7 +219,7 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
       const saved: DraftOption = { id, kegiatan_id:activity, anggaran_id:selectedBudget.id, jenis_perjalanan:payload.perjalanan.jenis_perjalanan,
         tanggal_acara_mulai:eventStart,tanggal_acara_selesai:eventEnd,lokasi_acara:location,maksud_perjalanan:purpose,
         tempat_berangkat:"Kajen, Kabupaten Pekalongan",tempat_tujuan:destination,provinsi_tujuan:province,
-        tanggal_berangkat:departure,tanggal_kembali:returnDate,alat_angkut:transport,peserta_ids:participants,created_at:new Date().toISOString() };
+        tanggal_berangkat:departure,tanggal_kembali:returnDate,alat_angkut:transport,peserta_ids:participants,bbm:Number(bbm || 0),tol:Number(tol || 0),penginapan:Number(penginapan || 0),created_at:new Date().toISOString() };
       setDrafts((current) => [saved,...current.filter((item) => item.id !== id)]);
       setEditingDraftId(id);
       const validationErrors = Array.isArray(validation?.errors) ? validation.errors as string[] : [];
@@ -330,6 +334,15 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
               <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm leading-6 outline-none focus:border-emerald-500" />
               <p className="text-[11px] text-slate-500">Teks otomatis tetap dapat diedit dan harus diperiksa sebelum digunakan.</p>
             </div>
+            <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+              <div><h3 className="text-sm font-bold text-slate-800">Perkiraan biaya perjalanan</h3><p className="mt-1 text-xs text-slate-500">Masukkan estimasi biaya tambahan. Nilai ini tersimpan pada draf dan masih dapat diubah.</p></div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">BBM (Rp)</span><input type="number" min="0" step="1000" value={bbm} onChange={(e) => setBbm(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm" placeholder="0" /></label>
+                <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tol (Rp)</span><input type="number" min="0" step="1000" value={tol} onChange={(e) => setTol(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm" placeholder="0" /></label>
+                <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Penginapan (Rp)</span><input type="number" min="0" step="1000" value={penginapan} onChange={(e) => setPenginapan(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm" placeholder="0" /></label>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-3 text-xs"><span className="text-slate-500">Total biaya tambahan</span><b className="text-slate-800">{formatCurrency(Number(bbm || 0)+Number(tol || 0)+Number(penginapan || 0))}</b></div>
+            </section>
             <button type="button" onClick={() => setShowPreview((value) => !value)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><FileText size={15} /> {showPreview ? "Tutup" : "Lihat"} pratinjau ringkasan</button>
             {showPreview && <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-800">Rancangan maksud perjalanan</b><p className="mt-2">{purpose}</p><p className="mt-2">Acara: {eventStart || "—"} s.d. {eventEnd || "—"}</p><p>Perjalanan dinas: {departure || "—"} s.d. {returnDate || "—"}</p><p>Tujuan: {destination || "—"} · Lokasi: {location || "—"} · Transportasi: {transport}</p><p>Peserta: {selectedPeople.map((person) => person.nama).join(", ") || "—"}</p></div>}
           </div>}
