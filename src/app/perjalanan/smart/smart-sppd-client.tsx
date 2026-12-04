@@ -53,6 +53,9 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [employeeLoading, setEmployeeLoading] = useState(false);
   const [employeeError, setEmployeeError] = useState("");
+  const [scheduleConflicts, setScheduleConflicts] = useState<Record<string, { start: string; end: string }>>({});
+  const [conflictLoading, setConflictLoading] = useState(false);
+  const [conflictError, setConflictError] = useState("");
   const [transport, setTransport] = useState("Kendaraan dinas");
   const [showPreview, setShowPreview] = useState(false);
 
@@ -110,6 +113,43 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
   const invalidDateRange = invalidEventRange || invalidDeparture || invalidReturn || Boolean(departure && returnDate && returnDate < departure);
   const scheduleMissing = [!destination.trim() && "Tempat tujuan", !provinceOptions.includes(province) && "Kategori UH/provinsi tujuan", !location.trim() && "Lokasi/tempat acara", !eventStart && "Tanggal acara mulai", !eventEnd && "Tanggal acara selesai", !departure && "Tanggal berangkat", !returnDate && "Tanggal kembali", invalidDateRange && "Urutan tanggal"].filter(Boolean) as string[];
   const scheduleReady = scheduleMissing.length === 0;
+  useEffect(() => {
+    let active = true;
+    setScheduleConflicts({});
+    setConflictError("");
+    if (!activity || !departure || !returnDate || invalidDateRange) {
+      setConflictLoading(false);
+      return () => { active = false; };
+    }
+    setConflictLoading(true);
+    const check = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc("sppd_cek_ketersediaan_pegawai", {
+          p_kegiatan_id: activity,
+          p_tanggal_berangkat: departure,
+          p_tanggal_kembali: returnDate,
+          p_perjalanan_id: editingDraftId
+        });
+        if (error) throw error;
+        if (!active) return;
+        const conflicts: Record<string, { start: string; end: string }> = {};
+        for (const row of (data ?? []) as { pegawai_id: string; tanggal_berangkat: string; tanggal_kembali: string }[]) {
+          conflicts[row.pegawai_id] = { start: row.tanggal_berangkat, end: row.tanggal_kembali };
+        }
+        setScheduleConflicts(conflicts);
+      } catch (error) {
+        if (active) setConflictError(error instanceof Error ? error.message : "Pemeriksaan benturan jadwal gagal.");
+      } finally {
+        if (active) setConflictLoading(false);
+      }
+    };
+    void check();
+    return () => { active = false; };
+  }, [activity, departure, returnDate, editingDraftId, invalidDateRange]);
+
+  const availablePeople = filteredPeople.filter((person) => !scheduleConflicts[person.id] || participants.includes(person.id));
+
   const steps = [
     { title: "Kegiatan", description: "Subkegiatan dan tujuan" },
     { title: "Jadwal", description: "Tanggal dan lokasi" },
@@ -266,12 +306,12 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
 
           {step === 2 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><Users size={17} /> Peserta perjalanan</div><p className="text-xs text-slate-500">Peserta dapat berasal dari Bagian mana pun. Sistem tetap memeriksa status aktif dan benturan jadwal.</p></div>
-            <div className="flex flex-wrap items-center gap-2"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama atau jabatan..." className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" /><button type="button" onClick={() => setParticipants(filteredPeople.map((person) => person.id))} disabled={employeeLoading || filteredPeople.length === 0} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">Pilih semua</button></div>
+            <div className="flex flex-wrap items-center gap-2"><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama atau jabatan..." className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500" /><button type="button" onClick={() => setParticipants(availablePeople.map((person) => person.id))} disabled={employeeLoading || conflictLoading || Boolean(conflictError) || availablePeople.length === 0} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">{conflictLoading ? "Memeriksa jadwal..." : "Pilih semua tersedia"}</button></div>
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {employeeLoading ? <div className="p-5 text-center text-sm text-slate-400">Memuat daftar pegawai dari seluruh Bagian...</div> : filteredPeople.map((person) => <label key={person.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50"><input type="checkbox" checked={participants.includes(person.id)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.nama_bagian || "Bagian belum diisi"} · {person.jabatan || person.pangkat_golongan || person.status_kepegawaian}</small></span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
+              {employeeLoading ? <div className="p-5 text-center text-sm text-slate-400">Memuat daftar pegawai dari seluruh Bagian...</div> : filteredPeople.map((person) => <label key={person.id} className={`flex items-center gap-3 p-3 ${scheduleConflicts[person.id] ? "cursor-not-allowed bg-rose-50/60 opacity-70" : "cursor-pointer hover:bg-slate-50"}`}><input type="checkbox" checked={participants.includes(person.id)} disabled={Boolean(scheduleConflicts[person.id]) || conflictLoading || Boolean(conflictError)} onChange={() => togglePerson(person.id)} className="h-4 w-4 accent-emerald-600 disabled:cursor-not-allowed" /><span className="min-w-0 flex-1"><b className="block text-sm text-slate-700">{person.nama}</b><small className="text-xs text-slate-400">{person.nama_bagian || "Bagian belum diisi"} · {person.jabatan || person.pangkat_golongan || person.status_kepegawaian}</small>{scheduleConflicts[person.id] && <small className="mt-1 block text-xs font-medium text-rose-700">Sudah ditugaskan {scheduleConflicts[person.id].start} s.d. {scheduleConflicts[person.id].end}</small>}</span>{participants.includes(person.id) && <Check size={16} className="text-emerald-600" />}</label>)}
               {!employeeLoading && filteredPeople.length === 0 && <div className="p-5 text-center text-sm text-slate-400">{employeeError || (activity ? "Tidak ada pegawai aktif yang cocok." : "Pilih subkegiatan terlebih dahulu.")}</div>}
             </div>
-            <div className="text-xs text-slate-500">{participants.length} peserta dipilih dari master pegawai aktif lintas Bagian.</div>{employeeError && <p role="alert" className="text-xs text-rose-700">{employeeError}</p>}
+            <div className="text-xs text-slate-500">{participants.length} peserta dipilih dari master pegawai aktif lintas Bagian.</div>{employeeError && <p role="alert" className="text-xs text-rose-700">{employeeError}</p>}{conflictError && <p role="alert" className="text-xs text-rose-700">Tidak dapat memastikan ketersediaan pegawai: {conflictError}. Pemilihan peserta dinonaktifkan sampai pemeriksaan berhasil.</p>}{conflictLoading && <p className="text-xs text-slate-500">Sedang memeriksa benturan jadwal berdasarkan tanggal perjalanan...</p>}
           </div>}
 
           {step === 3 && <div className="space-y-5">
