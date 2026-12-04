@@ -24,9 +24,10 @@ function shiftDate(value: string, days: number) {
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number };
 export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
 type BudgetOption = { id: string; kegiatan_id: string; pagu_awal: number; kode_rekening: string; nama_rekening: string };
+type RateOption = { tahun: number; grupo?: string; kelompok: string; provinsi: string; nominal: number; satuan: string };
 type DraftOption = { id: string; kegiatan_id: string; anggaran_id: string; jenis_perjalanan: string; tanggal_acara_mulai: string; tanggal_acara_selesai: string; lokasi_acara: string; maksud_perjalanan: string; tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string; tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string; peserta_ids: string[]; created_at: string };
 
-export default function SmartSppdClient({ activities, budgets, initialDrafts, dataError }: { activities: ActivityOption[]; budgets: BudgetOption[]; initialDrafts: DraftOption[]; dataError: string }) {
+export default function SmartSppdClient({ activities, budgets, rates, initialDrafts, dataError }: { activities: ActivityOption[]; budgets: BudgetOption[]; rates: RateOption[]; initialDrafts: DraftOption[]; dataError: string }) {
   const [step, setStep] = useState(0);
   const [activity, setActivity] = useState("");
   const [budgetId, setBudgetId] = useState("");
@@ -91,6 +92,11 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
   const selectedActivity = activities.find((item) => item.id === activity);
   const activityBudgets = budgets.filter((item) => item.kegiatan_id === activity);
   const selectedBudget = activityBudgets.find((item) => item.id === budgetId) ?? activityBudgets[0];
+  const isInCity = selectedBudget?.kode_rekening === "5.1.02.04.001.00003";
+  const yearRates = rates.filter((item) => item.tahun === (selectedActivity?.tahun ?? 0));
+  const provinceOptions = [...new Set(yearRates.map((item) => item.provinsi).filter((item) => isInCity ? item === "Dalam Kota" : item !== "Dalam Kota"))].sort((a,b) => a.localeCompare(b,"id"));
+  const selectedRates = yearRates.filter((item) => item.provinsi === province);
+
   const departure = departureMode === "same" ? eventStart : customDeparture;
   const returnDate = returnMode === "same" ? eventEnd : customReturn;
   const invalidEventRange = Boolean(eventStart && eventEnd && eventEnd < eventStart);
@@ -126,6 +132,7 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
     setSaveError(""); setSaveMessage("");
     if (!selectedActivity) return setSaveError("Pilih subkegiatan terlebih dahulu.");
     if (!selectedBudget) return setSaveError("Subkegiatan ini belum memiliki alokasi anggaran aktif.");
+    if (!provinceOptions.includes(province)) return setSaveError("Pilih kategori provinsi sesuai standar uang harian tahun anggaran.");
     if (!purpose.trim()) return setSaveError("Maksud perjalanan wajib diisi.");
     if (!eventStart || !eventEnd || !departure || !returnDate || !scheduleReady) return setSaveError("Lengkapi jadwal, asal, tujuan, lokasi acara, dan provinsi tujuan.");
     if (departure > eventStart || returnDate < eventEnd || returnDate < departure) return setSaveError("Rentang tanggal perjalanan tidak sesuai dengan tanggal acara.");
@@ -205,7 +212,7 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
 
           {step === 0 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><ClipboardList size={17} /> Informasi kegiatan</div><p className="text-xs text-slate-500">Tentukan kegiatan yang menjadi sumber pembiayaan perjalanan.</p></div>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Subkegiatan <span className="text-rose-500">*</span></span><select value={activity} onChange={(e) => { setActivity(e.target.value); setBudgetId(""); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"><option value="">Pilih subkegiatan...</option>{activities.map((item) => <option key={item.id} value={item.id}>{item.tahun} · {item.kode} · {item.nama}</option>)}</select>{activities.length === 0 && <span className="text-xs text-amber-700">Belum ada subkegiatan aktif yang dapat diakses.</span>}</label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Subkegiatan <span className="text-rose-500">*</span></span><select value={activity} onChange={(e) => { setActivity(e.target.value); setBudgetId(""); setProvince("Jawa Tengah"); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"><option value="">Pilih subkegiatan...</option>{activities.map((item) => <option key={item.id} value={item.id}>{item.tahun} · {item.kode} · {item.nama}</option>)}</select>{activities.length === 0 && <span className="text-xs text-amber-700">Belum ada subkegiatan aktif yang dapat diakses.</span>}</label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tahun anggaran</span><input readOnly value={selectedActivity?.tahun ?? ""} placeholder="Otomatis dari subkegiatan" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /></label>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Rekening / alokasi anggaran <span className="text-rose-500">*</span></span><select value={budgetId || selectedBudget?.id || ""} onChange={(e) => setBudgetId(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Pilih anggaran...</option>{activityBudgets.map((item) => <option key={item.id} value={item.id}>{item.nama_rekening} · Pagu awal Rp{item.pagu_awal.toLocaleString("id-ID")}</option>)}</select>{activity && activityBudgets.length === 0 && <span className="text-xs text-rose-700">Belum ada anggaran aktif untuk subkegiatan ini.</span>}</label>
           </div>}
@@ -213,7 +220,7 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
           {step === 1 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><MapPin size={17} /> Jadwal dan tujuan</div><p className="text-xs text-slate-500">Masukkan informasi pokok perjalanan dinas.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tempat tujuan <span className="text-rose-500">*</span></span><input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Contoh: Semarang" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Provinsi tujuan <span className="text-rose-500">*</span></span><input value={province} onChange={(e) => setProvince(e.target.value)} placeholder="Contoh: Jawa Tengah" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>
+            <div className="space-y-2"><label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Kategori UH / provinsi tujuan <span className="text-rose-500">*</span></span><select value={provinceOptions.includes(province) ? province : ""} onChange={(e) => setProvince(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Pilih kategori sesuai standar UH...</option>{provinceOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select><span className="text-[11px] text-slate-500">{isInCity ? "Kategori Dalam Kota mengikuti rekening perjalanan dinas dalam kota." : "Pilih provinsi tujuan sesuai daftar tarif uang harian tahun anggaran."}</span></label>{selectedRates.length > 0 && <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-3"><div className="mb-2 text-xs font-semibold text-emerald-900">Standar uang harian · {province} · TA {selectedActivity?.tahun}</div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{["I","II","III","IV"].map((group) => { const rate = selectedRates.find((item) => item.kelompok.toUpperCase() === group); return <div key={group} className="rounded-md bg-white p-2"><div className="text-[10px] text-slate-500">Golongan {group}</div><div className="text-xs font-semibold text-slate-800">{rate ? formatCurrency(rate.nominal) : "—"}</div></div>; })}</div></div>}{provinceOptions.length === 0 && <p className="text-xs text-rose-700">Tarif UH untuk tahun anggaran dan kategori rekening ini belum tersedia.</p>}</div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Lokasi / tempat acara <span className="text-rose-500">*</span></span><input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Nama instansi atau lokasi kegiatan" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
             <div className="rounded-xl border border-slate-200 p-4">
               <div className="mb-3 text-sm font-semibold text-slate-800">Tanggal pelaksanaan acara</div>
@@ -294,7 +301,7 @@ export default function SmartSppdClient({ activities, budgets, initialDrafts, da
             <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800"><CalendarDays size={17} /> Ringkasan progres</div>
             <div className="mb-2 flex items-center justify-between text-xs text-slate-500"><span>Langkah selesai</span><b className="text-slate-700">{step}/3</b></div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${(step / 3) * 100}%` }} /></div>
-            <p className="mt-3 text-xs leading-5 text-slate-500">Jenis perjalanan otomatis mengikuti rekening. Rancangan disimpan sebagai draf dan belum menerbitkan dokumen SP/SPPD.</p>
+            <p className="mt-3 text-xs leading-5 text-slate-500">Kategori UH mengikuti rekening dan tarif provinsi pada tahun anggaran. Rancangan disimpan sebagai draf dan belum menerbitkan dokumen SP/SPPD.</p>
           </div>
         </aside>
       </div>
