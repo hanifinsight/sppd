@@ -14,6 +14,7 @@ const templates = [
   { label: "Rapat", text: "Menghadiri rapat koordinasi dan membahas tindak lanjut pelaksanaan kegiatan." },
   { label: "Konsultasi", text: "Melaksanakan konsultasi dan koordinasi teknis terkait pelaksanaan tugas kedinasan." },
 ];
+function formatCurrency(value: number) { return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value); }
 function shiftDate(value: string, days: number) {
   if (!value) return "";
   const date = new Date(`${value}T00:00:00`);
@@ -24,7 +25,7 @@ function shiftDate(value: string, days: number) {
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number };
 export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
 type BudgetOption = { id: string; kegiatan_id: string; pagu_awal: number; kode_rekening: string; nama_rekening: string };
-type RateOption = { tahun: number; grupo?: string; kelompok: string; provinsi: string; nominal: number; satuan: string };
+type RateOption = { tahun: number; kelompok: string; provinsi: string; nominal: number; satuan: string };
 type DraftOption = { id: string; kegiatan_id: string; anggaran_id: string; jenis_perjalanan: string; tanggal_acara_mulai: string; tanggal_acara_selesai: string; lokasi_acara: string; maksud_perjalanan: string; tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string; tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string; peserta_ids: string[]; created_at: string };
 
 export default function SmartSppdClient({ activities, budgets, rates, initialDrafts, dataError }: { activities: ActivityOption[]; budgets: BudgetOption[]; rates: RateOption[]; initialDrafts: DraftOption[]; dataError: string }) {
@@ -96,6 +97,10 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
   const yearRates = rates.filter((item) => item.tahun === (selectedActivity?.tahun ?? 0));
   const provinceOptions = [...new Set(yearRates.map((item) => item.provinsi).filter((item) => isInCity ? item === "Dalam Kota" : item !== "Dalam Kota"))].sort((a,b) => a.localeCompare(b,"id"));
   const selectedRates = yearRates.filter((item) => item.provinsi === province);
+  useEffect(() => {
+    if (isInCity && province !== "Dalam Kota") setProvince("Dalam Kota");
+    else if (!isInCity && province === "Dalam Kota") setProvince("Jawa Tengah");
+  }, [isInCity, province]);
 
   const departure = departureMode === "same" ? eventStart : customDeparture;
   const returnDate = returnMode === "same" ? eventEnd : customReturn;
@@ -220,7 +225,7 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
           {step === 1 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><MapPin size={17} /> Jadwal dan tujuan</div><p className="text-xs text-slate-500">Masukkan informasi pokok perjalanan dinas.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tempat tujuan <span className="text-rose-500">*</span></span><input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Contoh: Semarang" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
-            <div className="space-y-2"><label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Kategori UH / provinsi tujuan <span className="text-rose-500">*</span></span><select value={provinceOptions.includes(province) ? province : ""} onChange={(e) => setProvince(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Pilih kategori sesuai standar UH...</option>{provinceOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select><span className="text-[11px] text-slate-500">{isInCity ? "Kategori Dalam Kota mengikuti rekening perjalanan dinas dalam kota." : "Pilih provinsi tujuan sesuai daftar tarif uang harian tahun anggaran."}</span></label>{selectedRates.length > 0 && <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-3"><div className="mb-2 text-xs font-semibold text-emerald-900">Standar uang harian · {province} · TA {selectedActivity?.tahun}</div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{["I","II","III","IV"].map((group) => { const rate = selectedRates.find((item) => item.kelompok.toUpperCase() === group); return <div key={group} className="rounded-md bg-white p-2"><div className="text-[10px] text-slate-500">Golongan {group}</div><div className="text-xs font-semibold text-slate-800">{rate ? formatCurrency(rate.nominal) : "—"}</div></div>; })}</div></div>}{provinceOptions.length === 0 && <p className="text-xs text-rose-700">Tarif UH untuk tahun anggaran dan kategori rekening ini belum tersedia.</p>}</div>
+            <div className="space-y-2"><label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Kategori UH / provinsi tujuan <span className="text-rose-500">*</span></span><select value={provinceOptions.includes(province) ? province : ""} disabled={isInCity} onChange={(e) => setProvince(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Pilih kategori sesuai standar UH...</option>{provinceOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select><span className="text-[11px] text-slate-500">{isInCity ? "Kategori Dalam Kota mengikuti rekening perjalanan dinas dalam kota." : "Pilih provinsi tujuan sesuai daftar tarif uang harian tahun anggaran."}</span></label>{selectedRates.length > 0 && <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 p-3"><div className="mb-2 text-xs font-semibold text-emerald-900">Standar uang harian · {province} · TA {selectedActivity?.tahun}</div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{["I","II","III","IV"].map((group) => { const rate = selectedRates.find((item) => item.kelompok.toUpperCase() === group); return <div key={group} className="rounded-md bg-white p-2"><div className="text-[10px] text-slate-500">Golongan {group}</div><div className="text-xs font-semibold text-slate-800">{rate ? formatCurrency(rate.nominal) : "—"}</div></div>; })}</div></div>}{provinceOptions.length === 0 && <p className="text-xs text-rose-700">Tarif UH untuk tahun anggaran dan kategori rekening ini belum tersedia.</p>}</div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Lokasi / tempat acara <span className="text-rose-500">*</span></span><input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Nama instansi atau lokasi kegiatan" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
             <div className="rounded-xl border border-slate-200 p-4">
               <div className="mb-3 text-sm font-semibold text-slate-800">Tanggal pelaksanaan acara</div>
