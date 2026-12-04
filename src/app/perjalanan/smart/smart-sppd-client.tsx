@@ -170,12 +170,18 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
       const { data, error } = await supabase.rpc("sppd_simpan_draft", { p_payload: payload, p_perjalanan_id: editingDraftId });
       if (error) throw new Error(error.message);
       const id = String(data);
+      const { data: validation, error: validationError } = await supabase.rpc("sppd_validasi_draft", { p_perjalanan_id: id });
+      if (validationError) throw new Error("Draf tersimpan, tetapi pemeriksaan resmi gagal dijalankan: " + validationError.message);
       const saved: DraftOption = { id, kegiatan_id:activity, anggaran_id:selectedBudget.id, jenis_perjalanan:payload.perjalanan.jenis_perjalanan,
         tanggal_acara_mulai:eventStart,tanggal_acara_selesai:eventEnd,lokasi_acara:location,maksud_perjalanan:purpose,
         tempat_berangkat:"Kajen, Kabupaten Pekalongan",tempat_tujuan:destination,provinsi_tujuan:province,
         tanggal_berangkat:departure,tanggal_kembali:returnDate,alat_angkut:transport,peserta_ids:participants,created_at:new Date().toISOString() };
       setDrafts((current) => [saved,...current.filter((item) => item.id !== id)]);
-      setEditingDraftId(id); setSaveMessage("Draf berhasil disimpan. Belum ada SP atau SPPD yang diterbitkan.");
+      setEditingDraftId(id);
+      const validationErrors = Array.isArray(validation?.errors) ? validation.errors as string[] : [];
+      const validationWarnings = Array.isArray(validation?.warnings) ? validation.warnings as string[] : [];
+      if (validation?.valid === true) setSaveMessage("Draf berhasil disimpan dan lolos validasi resmi. Belum ada SP atau SPPD yang diterbitkan.");
+      else setSaveError("Draf tersimpan, tetapi belum lolos validasi: " + (validationErrors.join("; ") || "Periksa kembali data perjalanan.") + (validationWarnings.length ? " Peringatan: " + validationWarnings.join("; ") : ""));
     } catch (error) { setSaveError(error instanceof Error ? error.message : "Draf gagal disimpan."); }
     finally { setSaveBusy(false); }
   }
@@ -275,6 +281,8 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Tanggal acara</small><b className="mt-1 block text-sm text-slate-800">{eventStart || "—"} s.d. {eventEnd || "—"}</b><small className="mt-2 block text-xs text-slate-400">Perjalanan dinas</small><b className="mt-1 block text-sm text-slate-800">{departure || "—"} s.d. {returnDate || "—"}</b></div>
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Subkegiatan</small><b className="mt-1 block text-sm text-slate-800">{selectedActivity ? `${selectedActivity.kode} · ${selectedActivity.nama} (${selectedActivity.tahun})` : "Belum dipilih"}</b></div>
               <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Peserta</small><b className="mt-1 block text-sm text-slate-800">{participants.length} orang</b></div>
+              <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Rekening / anggaran</small><b className="mt-1 block text-sm text-slate-800">{selectedBudget?.nama_rekening ?? "Belum dipilih"}</b><small className="mt-1 block text-xs text-slate-500">Pagu awal {selectedBudget ? formatCurrency(selectedBudget.pagu_awal) : "—"}</small></div>
+              <div className="rounded-xl bg-slate-50 p-3"><small className="text-xs text-slate-400">Kategori tarif UH</small><b className="mt-1 block text-sm text-slate-800">{province}</b><small className="mt-1 block text-xs text-slate-500">Tarif disesuaikan dengan golongan peserta dan tahun anggaran</small></div>
             </div>
             <div className="space-y-2 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900"><WandSparkles size={16} /> Bantuan penyusunan maksud perjalanan</div>
