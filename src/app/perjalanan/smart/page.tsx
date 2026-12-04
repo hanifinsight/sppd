@@ -21,14 +21,15 @@ export default async function SmartSppdPage() {
   if (profile.role === "admin" && profile.pegawai_id !== null) redirect("/dashboard");
   if (profile.role === "operator" && !profile.pegawai_id) redirect("/dashboard");
 
-  const [activityResult, budgetResult, draftResult, participantResult] = await Promise.all([supabase.from("kegiatan")
+  const [activityResult, budgetResult, draftResult, participantResult, rateResult] = await Promise.all([supabase.from("kegiatan")
       .select("id,bagian_id,kode_subkegiatan,nama_subkegiatan,tahun_anggaran,aktif")
       .eq("aktif", true)
       .order("tahun_anggaran", { ascending: false })
       .order("nama_subkegiatan", { ascending: true }),
     supabase.from("anggaran").select("id,kegiatan_id,rekening_id,pagu_awal,aktif").eq("aktif", true),
     supabase.from("perjalanan_dinas").select("id,kegiatan_id,anggaran_id,jenis_perjalanan,tanggal_acara_mulai,tanggal_acara_selesai,lokasi_acara,maksud_perjalanan,tempat_berangkat,tempat_tujuan,provinsi_tujuan,tanggal_berangkat,tanggal_kembali,alat_angkut,created_at").eq("status","draft").order("created_at",{ascending:false}),
-    supabase.from("perjalanan_peserta").select("perjalanan_id,pegawai_id")
+    supabase.from("perjalanan_peserta").select("perjalanan_id,pegawai_id"),
+    supabase.from("tarif_uang_harian").select("tahun_anggaran,kelompok_pegawai,provinsi,nominal,satuan").eq("aktif", true)
   ]);
 
   const activities: ActivityOption[] = (activityResult.data ?? []).map((row) => ({
@@ -44,13 +45,14 @@ export default async function SmartSppdPage() {
   const participantMap = new Map<string,string[]>();
   (participantResult.data ?? []).forEach((row) => participantMap.set(row.perjalanan_id,[...(participantMap.get(row.perjalanan_id) ?? []),row.pegawai_id]));
   const drafts = (draftResult.data ?? []).map((row) => ({ ...row, peserta_ids: participantMap.get(row.id) ?? [] }));
+  const rates = (rateResult.data ?? []).map((row) => ({ tahun: Number(row.tahun_anggaran), kelompok: row.kelompok_pegawai, provinsi: row.provinsi, nominal: Number(row.nominal), satuan: row.satuan ?? "OH" }));
   const dataError = activityResult.error
     ? "Daftar subkegiatan belum dapat dimuat. Periksa izin akses atau muat ulang halaman."
     : "";
 
   return (
     <PerjalananShell username={profile.username ?? "Pengguna"} role={profile.role} active="perjalanan">
-      <SmartSppdClient activities={activities} budgets={budgets} initialDrafts={drafts} dataError={dataError} />
+      <SmartSppdClient activities={activities} budgets={budgets} rates={rates} initialDrafts={drafts} dataError={dataError} />
     </PerjalananShell>
   );
 }
