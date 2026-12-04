@@ -118,7 +118,7 @@ export default function PerjalananShell({ username, role, active = "perjalanan",
             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             <span>Menu</span>
           </button>
-          <div className="breadcrumb">Workspace <span>/</span> <b>{active === "dashboard" ? "Ringkasan" : active === "dokumen" ? "Dokumen SP & SPPD" : active === "laporan" ? "Laporan" : active === "smart" ? "Smart SPPD" : "Perjalanan Dinas"}</b></div>
+          <div className="breadcrumb">Workspace <span>/</span> <b>{active === "dashboard" ? "Ringkasan" : active === "dokumen" ? "Dokumen SP & SPPD" : active === "laporan" ? "Laporan" : "Perjalanan Dinas"}</b></div>
           <div className="top-actions"><span className="master-admin-pill">{isAdmin ? "Administrator Global" : "Staf Admin Kegiatan"}</span><div className="profile-menu-wrap"><button type="button" className="top-avatar profile-trigger" aria-label="Menu profil" aria-haspopup="menu" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen((open) => !open)}>{isAdmin ? "AG" : "OP"}</button>{profileMenuOpen && <div className="profile-dropdown" role="menu"><div className="profile-dropdown-label">{username}<small>{isAdmin ? "Administrator Global" : "Staf Admin Kegiatan"}</small></div><button type="button" role="menuitem" onClick={handleSignOut} disabled={signingOut} aria-busy={signingOut}><LogOut size={15}/> {signingOut ? "Keluar..." : "Keluar"}</button>{signOutError && <p className="profile-signout-error" role="alert">{signOutError}</p>}</div>}</div></div>
         </header>
         <div className="content master-content">{children}</div>
