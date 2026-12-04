@@ -108,7 +108,8 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
   const invalidDeparture = Boolean(departureMode === "different" && eventStart && customDeparture && customDeparture > eventStart);
   const invalidReturn = Boolean(returnMode === "different" && eventEnd && customReturn && customReturn < eventEnd);
   const invalidDateRange = invalidEventRange || invalidDeparture || invalidReturn || Boolean(departure && returnDate && returnDate < departure);
-  const scheduleReady = Boolean(destination.trim() && location.trim() && province && eventStart && eventEnd && departure && returnDate && !invalidDateRange);
+  const scheduleMissing = [!destination.trim() && "Tempat tujuan", !provinceOptions.includes(province) && "Kategori UH/provinsi tujuan", !location.trim() && "Lokasi/tempat acara", !eventStart && "Tanggal acara mulai", !eventEnd && "Tanggal acara selesai", !departure && "Tanggal berangkat", !returnDate && "Tanggal kembali", invalidDateRange && "Urutan tanggal"].filter(Boolean) as string[];
+  const scheduleReady = scheduleMissing.length === 0;
   const steps = [
     { title: "Kegiatan", description: "Subkegiatan dan tujuan" },
     { title: "Jadwal", description: "Tanggal dan lokasi" },
@@ -288,7 +289,7 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
           {saveError && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{saveError}</p>}{saveMessage && <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{saveMessage}</p>}
           <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
             <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-30"><ArrowLeft size={15} /> Kembali</button>
-            {step < 3 ? <button type="button" onClick={next} disabled={(step === 1 && !scheduleReady) || (step === 2 && (employeeLoading || participants.length === 0))} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" onClick={saveDraft} disabled={saveBusy || !selectedBudget || !scheduleReady || participants.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">{saveBusy ? "Menyimpan..." : editingDraftId ? "Perbarui draf" : "Simpan rancangan"} <Check size={15} /></button>}
+            {step < 3 ? <button type="button" onClick={next} disabled={(step === 0 && (!activity || !selectedBudget)) || (step === 1 && !scheduleReady) || (step === 2 && (employeeLoading || participants.length === 0))} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" onClick={saveDraft} disabled={saveBusy || !selectedBudget || !scheduleReady || participants.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">{saveBusy ? "Menyimpan..." : editingDraftId ? "Perbarui draf" : "Simpan rancangan"} <Check size={15} /></button>}
           </div>
         </section>
 
