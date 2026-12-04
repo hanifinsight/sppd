@@ -21,11 +21,15 @@ export default async function SmartSppdPage() {
   if (profile.role === "admin" && profile.pegawai_id !== null) redirect("/dashboard");
   if (profile.role === "operator" && !profile.pegawai_id) redirect("/dashboard");
 
-  const activityResult = await supabase.from("kegiatan")
+  const [activityResult, budgetResult, draftResult, participantResult] = await Promise.all([supabase.from("kegiatan")
       .select("id,bagian_id,kode_subkegiatan,nama_subkegiatan,tahun_anggaran,aktif")
       .eq("aktif", true)
       .order("tahun_anggaran", { ascending: false })
-      .order("nama_subkegiatan", { ascending: true });
+      .order("nama_subkegiatan", { ascending: true }),
+    supabase.from("anggaran").select("id,kegiatan_id,rekening_id,pagu_awal,aktif").eq("aktif", true),
+    supabase.from("perjalanan_dinas").select("id,kegiatan_id,anggaran_id,jenis_perjalanan,tanggal_acara_mulai,tanggal_acara_selesai,lokasi_acara,maksud_perjalanan,tempat_berangkat,tempat_tujuan,provinsi_tujuan,tanggal_berangkat,tanggal_kembali,alat_angkut,created_at").eq("status","draft").order("created_at",{ascending:false}),
+    supabase.from("perjalanan_peserta").select("perjalanan_id,pegawai_id")
+  ]);
 
   const activities: ActivityOption[] = (activityResult.data ?? []).map((row) => ({
     id: row.id,
@@ -34,13 +38,19 @@ export default async function SmartSppdPage() {
     nama: row.nama_subkegiatan ?? "",
     tahun: Number(row.tahun_anggaran),
   }));
+  const rekeningResult = await supabase.from("rekening_belanja").select("id,kode_rekening,nama_rekening,aktif").eq("aktif", true);
+  const rekeningMap = new Map((rekeningResult.data ?? []).map((row) => [row.id, row]));
+  const budgets = (budgetResult.data ?? []).map((row) => ({ id: row.id, kegiatan_id: row.kegiatan_id, pagu_awal: Number(row.pagu_awal ?? 0), kode_rekening: rekeningMap.get(row.rekening_id)?.kode_rekening ?? "", nama_rekening: rekeningMap.get(row.rekening_id)?.nama_rekening ?? "Rekening belanja" }));
+  const participantMap = new Map<string,string[]>();
+  (participantResult.data ?? []).forEach((row) => participantMap.set(row.perjalanan_id,[...(participantMap.get(row.perjalanan_id) ?? []),row.pegawai_id]));
+  const drafts = (draftResult.data ?? []).map((row) => ({ ...row, peserta_ids: participantMap.get(row.id) ?? [] }));
   const dataError = activityResult.error
     ? "Daftar subkegiatan belum dapat dimuat. Periksa izin akses atau muat ulang halaman."
     : "";
 
   return (
     <PerjalananShell username={profile.username ?? "Pengguna"} role={profile.role} active="smart">
-      <SmartSppdClient activities={activities} dataError={dataError} />
+      <SmartSppdClient activities={activities} budgets={budgets} initialDrafts={drafts} dataError={dataError} />
     </PerjalananShell>
   );
 }
