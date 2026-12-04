@@ -23,11 +23,20 @@ function shiftDate(value: string, days: number) {
 
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number };
 export type EmployeeOption = { id: string; bagian_id: string | null; nama: string; jabatan: string; pangkat_golongan: string; status_kepegawaian: string; nama_bagian: string | null };
+type BudgetOption = { id: string; kegiatan_id: string; pagu_awal: number; kode_rekening: string; nama_rekening: string };
+type DraftOption = { id: string; kegiatan_id: string; anggaran_id: string; jenis_perjalanan: string; tanggal_acara_mulai: string; tanggal_acara_selesai: string; lokasi_acara: string; maksud_perjalanan: string; tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string; tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string; peserta_ids: string[]; created_at: string };
 
-export default function SmartSppdClient({ activities, dataError }: { activities: ActivityOption[]; dataError: string }) {
+export default function SmartSppdClient({ activities, budgets, initialDrafts, dataError }: { activities: ActivityOption[]; budgets: BudgetOption[]; initialDrafts: DraftOption[]; dataError: string }) {
   const [step, setStep] = useState(0);
   const [activity, setActivity] = useState("");
+  const [budgetId, setBudgetId] = useState("");
+  const [drafts, setDrafts] = useState(initialDrafts);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [destination, setDestination] = useState("");
+  const [province, setProvince] = useState("Jawa Tengah");
   const [location, setLocation] = useState("");
   const [eventStart, setEventStart] = useState("");
   const [eventEnd, setEventEnd] = useState("");
@@ -80,13 +89,15 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
   ), [employees, query]);
   const selectedPeople = employees.filter((person) => participants.includes(person.id));
   const selectedActivity = activities.find((item) => item.id === activity);
+  const activityBudgets = budgets.filter((item) => item.kegiatan_id === activity);
+  const selectedBudget = activityBudgets.find((item) => item.id === budgetId) ?? activityBudgets[0];
   const departure = departureMode === "same" ? eventStart : customDeparture;
   const returnDate = returnMode === "same" ? eventEnd : customReturn;
   const invalidEventRange = Boolean(eventStart && eventEnd && eventEnd < eventStart);
   const invalidDeparture = Boolean(departureMode === "different" && eventStart && customDeparture && customDeparture > eventStart);
   const invalidReturn = Boolean(returnMode === "different" && eventEnd && customReturn && customReturn < eventEnd);
   const invalidDateRange = invalidEventRange || invalidDeparture || invalidReturn || Boolean(departure && returnDate && returnDate < departure);
-  const scheduleReady = Boolean(destination.trim() && eventStart && eventEnd && departure && returnDate && !invalidDateRange);
+  const scheduleReady = Boolean(destination.trim() && location.trim() && province && eventStart && eventEnd && departure && returnDate && !invalidDateRange);
   const steps = [
     { title: "Kegiatan", description: "Subkegiatan dan tujuan" },
     { title: "Jadwal", description: "Tanggal dan lokasi" },
@@ -94,12 +105,64 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
     { title: "Pemeriksaan", description: "Tinjau ringkasan" },
   ];
 
+  function openDraft(draft: DraftOption) {
+    setEditingDraftId(draft.id); setActivity(draft.kegiatan_id); setBudgetId(draft.anggaran_id);
+    setDestination(draft.tempat_tujuan ?? ""); setLocation(draft.lokasi_acara ?? ""); setProvince(draft.provinsi_tujuan ?? "Jawa Tengah");
+    setEventStart(draft.tanggal_acara_mulai ?? ""); setEventEnd(draft.tanggal_acara_selesai ?? "");
+    setDepartureMode(draft.tanggal_berangkat === draft.tanggal_acara_mulai ? "same" : "different");
+    setReturnMode(draft.tanggal_kembali === draft.tanggal_acara_selesai ? "same" : "different");
+    setCustomDeparture(draft.tanggal_berangkat ?? ""); setCustomReturn(draft.tanggal_kembali ?? "");
+    setPurpose(draft.maksud_perjalanan ?? ""); setTransport(draft.alat_angkut ?? "Kendaraan dinas");
+    setParticipants(draft.peserta_ids ?? []); setStep(0); setSaveMessage(""); setSaveError("");
+  }
   function chooseTemplate(value: string) {
     setTemplate(value);
     setPurpose(templates.find((item) => item.label === value)?.text ?? "");
   }
   function togglePerson(id: string) {
     setParticipants((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+  async function saveDraft() {
+    setSaveError(""); setSaveMessage("");
+    if (!selectedActivity) return setSaveError("Pilih subkegiatan terlebih dahulu.");
+    if (!selectedBudget) return setSaveError("Subkegiatan ini belum memiliki alokasi anggaran aktif.");
+    if (!eventStart || !eventEnd || !departure || !returnDate || !scheduleReady) return setSaveError("Lengkapi jadwal, asal, tujuan, lokasi acara, dan provinsi tujuan.");
+    if (participants.length === 0) return setSaveError("Pilih minimal satu peserta.");
+    const travelYear = Number(departure.slice(0,4));
+    if (Number(returnDate.slice(0,4)) !== travelYear) return setSaveError("Perjalanan dinas tidak boleh melintasi tahun anggaran.");
+    if (selectedActivity.tahun !== travelYear) return setSaveError(`Tahun anggaran subkegiatan (${selectedActivity.tahun}) tidak sesuai dengan tahun perjalanan (${travelYear}).`);
+    if (employeeLoading || employeeError) return setSaveError("Daftar pegawai belum siap. Muat ulang atau pilih kembali subkegiatan.");
+    if (participants.some((id) => !employees.some((person) => person.id === id))) return setSaveError("Ada peserta yang tidak lagi aktif atau tidak ditemukan di master pegawai.");
+    setSaveBusy(true);
+    try {
+      const supabase = createClient();
+      const { data: conflicts, error: conflictError } = await supabase.rpc("sppd_cek_ketersediaan_pegawai", { p_kegiatan_id: activity, p_tanggal_berangkat: departure, p_tanggal_kembali: returnDate, p_perjalanan_id: editingDraftId });
+      if (conflictError) throw new Error("Pemeriksaan jadwal gagal: " + conflictError.message);
+      const conflict = (conflicts ?? []).find((row: {pegawai_id:string}) => participants.includes(row.pegawai_id));
+      if (conflict) {
+        const person = employees.find((row) => row.id === conflict.pegawai_id);
+        throw new Error(`${person?.nama ?? "Peserta"} sudah memiliki perjalanan dinas yang bertumpang tindih (${conflict.tanggal_berangkat} s.d. ${conflict.tanggal_kembali}).`);
+      }
+      const payload = {
+        perjalanan: { kegiatan_id: activity, anggaran_id: selectedBudget.id,
+          jenis_perjalanan: selectedBudget.kode_rekening === "5.1.02.04.001.00003" ? "dalam_kota" : "luar_kota",
+          nomor_undangan: "", tanggal_undangan: "", tanggal_acara_mulai: eventStart, tanggal_acara_selesai: eventEnd,
+          lokasi_acara: location.trim(), maksud_perjalanan: purpose.trim(), tempat_berangkat: "Kajen, Kabupaten Pekalongan",
+          tempat_tujuan: destination.trim(), provinsi_tujuan: province, tanggal_berangkat: departure,
+          tanggal_kembali: returnDate, alat_angkut: transport },
+        peserta: participants.map((pegawai_id) => ({pegawai_id})), pengikut: [], biaya: {bbm:0,tol:0,penginapan:0}
+      };
+      const { data, error } = await supabase.rpc("sppd_simpan_draft", { p_payload: payload, p_perjalanan_id: editingDraftId });
+      if (error) throw new Error(error.message);
+      const id = String(data);
+      const saved: DraftOption = { id, kegiatan_id:activity, anggaran_id:selectedBudget.id, jenis_perjalanan:payload.perjalanan.jenis_perjalanan,
+        tanggal_acara_mulai:eventStart,tanggal_acara_selesai:eventEnd,lokasi_acara:location,maksud_perjalanan:purpose,
+        tempat_berangkat:"Kajen, Kabupaten Pekalongan",tempat_tujuan:destination,provinsi_tujuan:province,
+        tanggal_berangkat:departure,tanggal_kembali:returnDate,alat_angkut:transport,peserta_ids:participants,created_at:new Date().toISOString() };
+      setDrafts((current) => [saved,...current.filter((item) => item.id !== id)]);
+      setEditingDraftId(id); setSaveMessage("Draf berhasil disimpan. Belum ada SP atau SPPD yang diterbitkan.");
+    } catch (error) { setSaveError(error instanceof Error ? error.message : "Draf gagal disimpan."); }
+    finally { setSaveBusy(false); }
   }
   function next() {
     if (step === 0 && !activity) return;
@@ -122,10 +185,10 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
       </div>
 
       <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-blue-900">
-        <div className="flex gap-3"><Info size={18} className="mt-0.5 shrink-0" /><div><b>Integrasi tahap 1.</b> Subkegiatan dibaca dari master aplikasi. Daftar pegawai lintas Bagian dimuat melalui fungsi terotorisasi sesuai subkegiatan. Smart SPPD belum menyimpan rancangan atau membuat dokumen SP/SPPD.</div></div>{dataError && <p role="alert" className="mt-2 text-xs text-rose-700">{dataError}</p>}
+        <div className="flex gap-3"><Info size={18} className="mt-0.5 shrink-0" /><div><b>Smart SPPD.</b> Rancangan disimpan melalui RPC resmi aplikasi dengan status draft. Penyimpanan tidak menerbitkan SP atau SPPD.</div></div>{dataError && <p role="alert" className="mt-2 text-xs text-rose-700">{dataError}</p>}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      {drafts.length > 0 && <section className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold text-slate-800">Draf tersimpan</h2><span className="text-xs text-slate-500">{drafts.length} rancangan</span></div><div className="grid gap-2 sm:grid-cols-2">{drafts.map((draft) => <button type="button" key={draft.id} onClick={() => openDraft(draft)} className={`rounded-lg border p-3 text-left hover:border-emerald-400 ${editingDraftId === draft.id ? "border-emerald-500 bg-emerald-50" : "border-slate-200"}`}><b className="block text-sm text-slate-800">{draft.tempat_tujuan || "Tujuan belum diisi"}</b><span className="mt-1 block text-xs text-slate-500">{draft.tanggal_berangkat} s.d. {draft.tanggal_kembali} · {draft.peserta_ids.length} peserta</span><span className="mt-2 block text-[11px] font-semibold text-emerald-700">Buka dan edit draf</span></button>)}</div></section>}\n      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="mb-7 grid grid-cols-4 gap-2">
             {steps.map((item, index) => (
@@ -144,13 +207,13 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
               <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tahun anggaran</span><input readOnly value={selectedActivity?.tahun ?? ""} placeholder="Otomatis dari subkegiatan" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-sm" /></label>
               <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Jenis perjalanan</span><select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option>Luar kota</option><option>Dalam kota</option></select></label>
             </div>
-            <div className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-500">Subkegiatan dan tahun anggaran diambil dari master aktif. Pemilihan rekening dan pemeriksaan pagu akan dihubungkan pada tahap berikutnya.</div>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Rekening / alokasi anggaran <span className="text-rose-500">*</span></span><select value={budgetId || selectedBudget?.id || ""} onChange={(e) => setBudgetId(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Pilih anggaran...</option>{activityBudgets.map((item) => <option key={item.id} value={item.id}>{item.nama_rekening} · Pagu awal Rp{item.pagu_awal.toLocaleString("id-ID")}</option>)}</select>{activity && activityBudgets.length === 0 && <span className="text-xs text-rose-700">Belum ada anggaran aktif untuk subkegiatan ini.</span>}</label>
           </div>}
 
           {step === 1 && <div className="space-y-5">
             <div><div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-800"><MapPin size={17} /> Jadwal dan tujuan</div><p className="text-xs text-slate-500">Masukkan informasi pokok perjalanan dinas.</p></div>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Tempat tujuan <span className="text-rose-500">*</span></span><input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Contoh: Semarang" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Lokasi / tempat acara</span><input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Nama instansi atau lokasi kegiatan" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Provinsi tujuan <span className="text-rose-500">*</span></span><input value={province} onChange={(e) => setProvince(e.target.value)} placeholder="Contoh: Jawa Tengah" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm" /></label>\n            <label className="block space-y-1.5"><span className="text-xs font-semibold text-slate-600">Lokasi / tempat acara <span className="text-rose-500">*</span></span><input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Nama instansi atau lokasi kegiatan" className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" /></label>
             <div className="rounded-xl border border-slate-200 p-4">
               <div className="mb-3 text-sm font-semibold text-slate-800">Tanggal pelaksanaan acara</div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -209,9 +272,9 @@ export default function SmartSppdClient({ activities, dataError }: { activities:
             {showPreview && <div className="rounded-xl border border-slate-200 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-800">Rancangan maksud perjalanan</b><p className="mt-2">{purpose}</p><p className="mt-2">Acara: {eventStart || "—"} s.d. {eventEnd || "—"}</p><p>Perjalanan dinas: {departure || "—"} s.d. {returnDate || "—"}</p><p>Tujuan: {destination || "—"} · Lokasi: {location || "—"} · Transportasi: {transport}</p><p>Peserta: {selectedPeople.map((person) => person.nama).join(", ") || "—"}</p></div>}
           </div>}
 
-          <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
+          {saveError && <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{saveError}</p>}{saveMessage && <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{saveMessage}</p>}\n          <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5">
             <button type="button" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-30"><ArrowLeft size={15} /> Kembali</button>
-            {step < 3 ? <button type="button" onClick={next} disabled={(step === 1 && !scheduleReady) || (step === 2 && (employeeLoading || participants.length === 0))} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" disabled title="Penyimpanan belum diaktifkan pada prototype" className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500">Simpan rancangan <Check size={15} /></button>}
+            {step < 3 ? <button type="button" onClick={next} disabled={(step === 1 && !scheduleReady) || (step === 2 && (employeeLoading || participants.length === 0))} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">Lanjutkan <ArrowRight size={15} /></button> : <button type="button" onClick={saveDraft} disabled={saveBusy || !selectedBudget || !scheduleReady || participants.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">{saveBusy ? "Menyimpan..." : editingDraftId ? "Perbarui draf" : "Simpan rancangan"} <Check size={15} /></button>}
           </div>
         </section>
 
