@@ -7,13 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import type { ReactNode } from "react";
 import {
   ArrowUpRight, Building2, ChevronDown, LayoutDashboard, Plane,
-  Users, Wallet, Settings2, FileText, ChartNoAxesCombined, Menu, X, LogOut, Sparkles
+  Users, Wallet, Settings2, FileText, ChartNoAxesCombined, Menu, X, LogOut
 } from "lucide-react";
 
 type Props = {
   username: string;
   role: "admin" | "operator";
-  active?: "dashboard" | "perjalanan" | "smart" | "dokumen" | "laporan";
+  active?: "dashboard" | "perjalanan" | "dokumen" | "laporan";
   children: ReactNode;
 };
 
