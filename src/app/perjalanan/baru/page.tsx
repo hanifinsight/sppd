@@ -1,5 +1,5 @@
-import PerjalananPage from "../perjalanan-page";
+import { redirect } from "next/navigation";
 
 export default function NewTripPage() {
-  return <PerjalananPage startNew />;
+  redirect("/perjalanan/smart");
 }

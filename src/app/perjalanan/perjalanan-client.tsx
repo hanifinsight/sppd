@@ -460,7 +460,7 @@ export default function PerjalananClient({
     <div className="trip-page">
       <div className="trip-heading">
         <div><div className="eyebrow">ADMINISTRASI PERJALANAN DINAS</div><h1>Perjalanan Dinas</h1><p>{role === "admin" ? "Kelola seluruh pengajuan perjalanan dinas, peserta, dan perhitungan biaya." : "Kelola perjalanan dinas pada subkegiatan yang ditugaskan kepada akun Anda."}</p></div>
-        <button className="primary-btn" onClick={openNew} disabled={activities.length === 0}><Plus size={17}/> Buat perjalanan</button>
+        <button className="primary-btn" onClick={() => router.push("/perjalanan/smart")} disabled={activities.length === 0}><Plus size={17}/> Buat perjalanan</button>
       </div>
       {notice && <div className="trip-notice"><CheckCircle2 size={17}/><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Tutup"><X size={15}/></button></div>}
       {pageError && <div className="master-feedback error">{pageError}</div>}{actionError && <div className="master-feedback error">{actionError}</div>}
