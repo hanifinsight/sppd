@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, ClipboardList, FileText,
@@ -29,6 +30,7 @@ type RateOption = { tahun: number; kelompok: string; provinsi: string; nominal: 
 type DraftOption = { id: string; kegiatan_id: string; anggaran_id: string; jenis_perjalanan: string; tanggal_acara_mulai: string; tanggal_acara_selesai: string; lokasi_acara: string; maksud_perjalanan: string; tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string; tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string; peserta_ids: string[]; bbm: number; tol: number; penginapan: number; created_at: string };
 
 export default function SmartSppdClient({ activities, budgets, rates, initialDrafts, dataError }: { activities: ActivityOption[]; budgets: BudgetOption[]; rates: RateOption[]; initialDrafts: DraftOption[]; dataError: string }) {
+  const router = useRouter();
   const [step, setStep] = useState(0);
   const [activity, setActivity] = useState("");
   const [budgetId, setBudgetId] = useState("");
@@ -224,8 +226,9 @@ export default function SmartSppdClient({ activities, budgets, rates, initialDra
       setEditingDraftId(id);
       const validationErrors = Array.isArray(validation?.errors) ? validation.errors as string[] : [];
       const validationWarnings = Array.isArray(validation?.warnings) ? validation.warnings as string[] : [];
-      if (validation?.valid === true) setSaveMessage("Draf berhasil disimpan dan lolos validasi resmi. Belum ada SP atau SPPD yang diterbitkan.");
-      else setSaveError("Draf tersimpan, tetapi belum lolos validasi: " + (validationErrors.join("; ") || "Periksa kembali data perjalanan.") + (validationWarnings.length ? " Peringatan: " + validationWarnings.join("; ") : ""));
+      if (validation?.valid === true) setSaveMessage("Draf berhasil disimpan dan lolos validasi resmi. Mengarahkan kembali ke daftar pengajuan...");
+      else setSaveMessage("Draf berhasil disimpan. Catatan validasi: " + (validationErrors.join("; ") || "Periksa kembali data perjalanan.") + (validationWarnings.length ? " Peringatan: " + validationWarnings.join("; ") : "") + " Mengarahkan kembali ke daftar pengajuan.");
+      router.push("/perjalanan");
     } catch (error) { setSaveError(error instanceof Error ? error.message : "Draf gagal disimpan."); }
     finally { setSaveBusy(false); }
   }
