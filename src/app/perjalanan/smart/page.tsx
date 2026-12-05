@@ -46,7 +46,15 @@ export default async function SmartSppdPage() {
   const participantMap = new Map<string,string[]>();
   (participantResult.data ?? []).forEach((row) => participantMap.set(row.perjalanan_id,[...(participantMap.get(row.perjalanan_id) ?? []),row.pegawai_id]));
   const costMap = new Map<string, {bbm:number;tol:number;penginapan:number}>();
-  (costResult.data ?? []).forEach((row) => { const current=costMap.get(row.perjalanan_id) ?? {bbm:0,tol:0,penginapan:0}; if (row.jenis_biaya === "bbm" || row.jenis_biaya === "tol" || row.jenis_biaya === "penginapan") current[row.jenis_biaya] += Number(row.nominal ?? 0); costMap.set(row.perjalanan_id,current); });
+  const costRows = (costResult.data ?? []) as { perjalanan_id: string; jenis_biaya: string; nominal: number | string | null }[];
+  costRows.forEach((row) => {
+    const current = costMap.get(row.perjalanan_id) ?? {bbm:0,tol:0,penginapan:0};
+    const amount = Number(row.nominal ?? 0);
+    if (row.jenis_biaya === "bbm") current.bbm += amount;
+    else if (row.jenis_biaya === "tol") current.tol += amount;
+    else if (row.jenis_biaya === "penginapan") current.penginapan += amount;
+    costMap.set(row.perjalanan_id,current);
+  });
   const drafts = (draftResult.data ?? []).map((row) => ({ ...row, peserta_ids: participantMap.get(row.id) ?? [], ...(costMap.get(row.id) ?? {bbm:0,tol:0,penginapan:0}) }));
   const rates = (rateResult.data ?? []).map((row) => ({ tahun: Number(row.tahun_anggaran), kelompok: row.kelompok_pegawai, provinsi: row.provinsi, nominal: Number(row.nominal), satuan: row.satuan ?? "OH" }));
   const dataError = activityResult.error
