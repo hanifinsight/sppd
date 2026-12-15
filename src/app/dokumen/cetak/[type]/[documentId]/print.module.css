@@ -107,3 +107,12 @@
  .sppdPaper{width:210mm;height:297mm;min-height:0;margin:0;padding:15mm 15mm 15mm 18mm;box-sizing:border-box;break-after:auto;page-break-after:auto}
  .sppdPaper .spd tr,.sppdPaper .spdSign{break-inside:avoid;page-break-inside:avoid}
 }
+
+
+/* Surat Tugas: geser blok isi sedikit ke kanan dan seimbangkan ruang kiri-kanan */
+.spPaper{padding:10mm 5mm 10mm 12mm}
+.spPaper .spSign{margin-right:0}
+@media print{
+ .spPaper{padding:15mm 15mm 15mm 22mm}
+ .spPaper .spSign{margin-right:0}
+}
