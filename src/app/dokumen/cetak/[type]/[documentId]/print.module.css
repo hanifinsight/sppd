@@ -78,12 +78,12 @@
 .receiptSigns>div{display:flex;flex-direction:column;align-items:center;min-height:48mm}
 .receiptSigns span{min-height:5mm}.receiptSigns b{line-height:1.35}.receiptSigns .receiptSignGap{height:23mm}
 @page{size:A4 portrait;margin:0}
-@media print{.screen{padding:0;background:#fff;min-height:0}.toolbar{display:none!important}.paper{width:210mm;min-height:297mm;margin:0;box-shadow:none;padding:10mm 5mm 10mm 7mm;break-after:page;page-break-after:always}.paper:last-child{break-after:auto;page-break-after:auto}}
+@media print{.screen{padding:0;background:#fff;min-height:0}.toolbar{display:none!important}.paper{width:210mm;min-height:297mm;margin:0;box-shadow:none;padding:15mm 15mm 15mm 18mm;break-after:page;page-break-after:always}.paper:last-child{break-after:auto;page-break-after:auto}}
 @media screen and (max-width:760px){.screen{padding:10px 6px}.toolbar,.paper{width:100%}.paper{min-height:0;padding:22px 18px}.header{grid-template-columns:18mm 1fr}.header strong{font-size:13pt}.header small{font-size:6.5pt}.spd{font-size:7.8pt}.receipt{font-size:6.8pt}.receipt th:nth-child(n){width:auto}.receiptSigns{gap:2mm;font-size:6.8pt}.companion{grid-template-columns:1fr}}
 
 
 /* SPPD: tipografi, jarak paragraf, dan kop surat */
-.sppdPaper{padding:25mm 25mm 25mm 30mm;font-size:8.5pt}
+.sppdPaper{padding:15mm 15mm 15mm 18mm;font-size:9pt}
 .sppdPaper .header{grid-template-columns:24mm 1fr;gap:2.5mm;align-items:center;padding-bottom:2.5mm;margin-bottom:3mm;min-height:24mm}
 .sppdPaper .header img{width:22mm;height:24mm;max-height:24mm;object-fit:contain;align-self:center}
 .sppdPaper .header>div{gap:.6mm}
@@ -93,7 +93,7 @@
 .sppdPaper .spdMeta{gap:.7mm;margin:1.5mm 0 2.5mm}
 .sppdPaper .spdMeta>div{font-size:7.8pt;line-height:1.25}
 .sppdPaper .title{font-size:11.5pt;line-height:1.2;margin:2.5mm 0 2mm}
-.sppdPaper .spd{font-size:8pt;line-height:1.3}
+.sppdPaper .spd{font-size:9pt;line-height:1.3}
 .sppdPaper .spd td{padding:1.5mm 2mm}
 .sppdPaper .spd tr:first-child td{padding-top:1.7mm;padding-bottom:1.7mm}
 .sppdPaper .personIdentity,.sppdPaper .numberedValue{margin-bottom:.65mm;line-height:1.2}
@@ -104,6 +104,6 @@
 .sppdPaper .spdSign>div:first-child{margin-bottom:1.2mm}
 .sppdPaper .spdSign .signGap{height:12mm}
 @media print{
- .sppdPaper{width:210mm;height:297mm;min-height:0;margin:0;padding:25mm 25mm 25mm 30mm;box-sizing:border-box;break-after:auto;page-break-after:auto}
+ .sppdPaper{width:210mm;height:297mm;min-height:0;margin:0;padding:15mm 15mm 15mm 18mm;box-sizing:border-box;break-after:auto;page-break-after:auto}
  .sppdPaper .spd tr,.sppdPaper .spdSign{break-inside:avoid;page-break-inside:avoid}
 }
