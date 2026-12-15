@@ -169,9 +169,26 @@ export default function PerjalananClient({
       trip.tanggal_kembali >= form.tanggal_berangkat
     );
   };
-  const isEselonII = (signer: SignerOption) => /^II(?:\.|$)/i.test(signer.eselon.trim());
-  const eligibleSigners = (participantIds: string[]) => signers.filter((signer) => !participantIds.includes(signer.pegawai_id) || isEselonII(signer));
-  const activeSigners = signers;
+  const eselonRank = (value: string) => {
+    const normalized = value.trim().toUpperCase().replace(/\\s+/g, "").replace(/-/g, ".");
+    const match = normalized.match(/^(IV|III|II|I)(?:\\.?([AB]))?$/);
+    if (!match) return null;
+    const base = ({ I: 100, II: 200, III: 300, IV: 400 } as Record<string, number>)[match[1]];
+    return base + (match[2] === "A" ? 1 : match[2] === "B" ? 2 : 0);
+  };
+  const isEselonII = (signer: SignerOption) => /^II(?:\\.|$)/i.test(signer.eselon.trim());
+  const eligibleSigners = (participantIds: string[]) => {
+    const participantRanks = employees
+      .filter((person) => participantIds.includes(person.id))
+      .map((person) => eselonRank(person.eselon))
+      .filter((rank): rank is number => rank !== null);
+    const highestParticipantRank = participantRanks.length ? Math.min(...participantRanks) : null;
+    return signers.filter((signer) => {
+      const signerRank = eselonRank(signer.eselon);
+      if (highestParticipantRank !== null && (signerRank === null || signerRank > highestParticipantRank)) return false;
+      return !participantIds.includes(signer.pegawai_id) || isEselonII(signer);
+    });
+  };
 
   function updateForm<K extends keyof TripForm>(key: K, value: TripForm[K]) {
     if (key === "tanggal_berangkat") {
