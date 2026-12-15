@@ -116,7 +116,7 @@ export default async function PerjalananPage({ startNew = false }: { startNew?: 
   const signers: SignerOption[] = ((signerResult.data ?? []) as DbRow[]).flatMap((row) => {
     const employee = employeeMap.get(row.pegawai_id);
     const eselon = eselonByJob.get(String(employee?.jabatan ?? "").trim().toLowerCase()) ?? "";
-    if (!/^II(?:\\.|$)/i.test(eselon.trim())) return [];
+    if (!/^II(?:\.|$)/i.test(eselon.trim())) return [];
     return [{
       id: row.id,
       pegawai_id: row.pegawai_id,
