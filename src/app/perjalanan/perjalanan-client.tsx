@@ -278,7 +278,6 @@ export default function PerjalananClient({
     if (editingTrip?.status === "published") {
       const signer = signers.find((item) => item.id === form.penandatangan_sp_id);
       if (!signer) return setFormError("Pilih penandatangan SP yang aktif.");
-      const signerIsParticipant = form.peserta_ids.includes(signer.pegawai_id);
        if (!eligibleSigners(form.peserta_ids).some((item) => item.id === signer.id)) return setFormError("Penandatangan SP harus memiliki jenjang jabatan yang setara atau lebih tinggi daripada peserta dengan eselon tertinggi.");
     }
     if (!form.tanggal_berangkat || !form.tanggal_kembali || !form.tanggal_acara_mulai || !form.tanggal_acara_selesai) return setFormError("Lengkapi tanggal perjalanan dan tanggal acara.");
