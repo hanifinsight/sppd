@@ -57,7 +57,7 @@ begin
     '      FROM public.perjalanan_peserta pp' || E'\n' ||
     '      JOIN public.pegawai p ON p.id = pp.pegawai_id' || E'\n' ||
     '      JOIN public.master_jabatan mj' || E'\n' ||
-    '        ON lower(trim(mj.nama)) = lower(trim(coalesce(nullif(p.nomenklatur_jabatan, ''''), p.jabatan)))' || E'\n' ||
+    '        ON lower(trim(mj.nama)) = lower(trim(p.jabatan))' || E'\n' ||
     '      WHERE pp.perjalanan_id = p_perjalanan_id' || E'\n' ||
     '        AND mj.aktif = true' || E'\n' ||
     '    ), highest_participant AS (' || E'\n' ||
@@ -65,7 +65,7 @@ begin
     '    ), signer_rank AS (' || E'\n' ||
     '      SELECT app_private.sppd_eselon_rank(mj.eselon) AS rank' || E'\n' ||
     '      FROM public.master_jabatan mj' || E'\n' ||
-    '      WHERE lower(trim(mj.nama)) = lower(trim(coalesce(nullif(v_sp_pegawai.nomenklatur_jabatan, ''''), v_sp_pegawai.jabatan)))' || E'\n' ||
+    '      WHERE lower(trim(mj.nama)) = lower(trim(v_sp_pegawai.jabatan))' || E'\n' ||
     '        AND mj.aktif = true' || E'\n' ||
     '      LIMIT 1' || E'\n' ||
     '    )' || E'\n' ||
