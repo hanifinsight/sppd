@@ -76,7 +76,7 @@
 .receiptDate{height:8mm;text-align:right;margin:4mm 18mm 1mm 0}
 .receiptSigns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;margin-top:1mm;text-align:center;font-size:8.2pt}
 .receiptSigns>div{display:flex;flex-direction:column;align-items:center;min-height:48mm}
-.receiptSigns span{min-height:5mm}.receiptSigns b{line-height:1.35}.receiptSigns>div>b:nth-child(2){min-height:8mm;display:flex;align-items:center;justify-content:center;width:100%;text-align:center}.receiptSigns .receiptSignGap{height:23mm}
+.receiptSigns span{min-height:5mm;display:flex;align-items:flex-start;justify-content:center;width:100%;text-align:center}.receiptSigns b{line-height:1.35}.receiptSigns>div>b:first-child{height:8mm;min-height:8mm;display:flex;align-items:center;justify-content:center;width:100%;text-align:center}.receiptSigns>div>b:nth-child(2){height:8mm;min-height:8mm;display:flex;align-items:center;justify-content:center;width:100%;text-align:center}.receiptSigns .receiptSignGap{height:23mm;flex:0 0 23mm}
 @page{size:A4 portrait;margin:0}
 @media print{.screen{padding:0;background:#fff;min-height:0}.toolbar{display:none!important}.paper{width:210mm;min-height:297mm;margin:0;box-shadow:none;padding:15mm 15mm 15mm 18mm;break-after:page;page-break-after:always}.paper:last-child{break-after:auto;page-break-after:auto}}
 @media screen and (max-width:760px){.screen{padding:10px 6px}.toolbar,.paper{width:100%}.paper{min-height:0;padding:22px 18px}.header{grid-template-columns:18mm 1fr}.header strong{font-size:13pt}.header small{font-size:6.5pt}.spd{font-size:7.8pt}.receipt{font-size:6.8pt}.receipt th:nth-child(n){width:auto}.receiptSigns{gap:2mm;font-size:6.8pt}.companion{grid-template-columns:1fr}}
