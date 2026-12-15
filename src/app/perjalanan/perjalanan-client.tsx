@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number; nama_bagian: string };
 export type BudgetOption = { id: string; kegiatan_id: string; pagu_awal: number; pagu_tersedia: number; komitmen_aktif: number; kode_rekening: string; nama_rekening: string };
 export type EmployeeOption = { id: string; bagian_id: string; nama: string; nip: string; status_kepegawaian: string; pangkat_golongan: string; jabatan: string };
-export type SignerOption = { id: string; pegawai_id: string; nama: string; jabatan: string; bagian_id: string | null };
+export type SignerOption = { id: string; pegawai_id: string; nama: string; jabatan: string; bagian_id: string | null; eselon: string };
 export type KpaOption = { id: string; bagian_id: string | null; nama: string };
 export type CompanionRecord = { nama: string; tanggal_lahir: string; keterangan: string };
 export type TripRecord = {
