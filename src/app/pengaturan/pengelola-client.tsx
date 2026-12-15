@@ -92,7 +92,7 @@ export default function PengelolaClient({
   }), [managers, employees, sections, activities, search, roleFilter]);
 
   const eligibleSigners = employees.filter((employee) => {
-    const senior = /^II(?:\\.|$)/i.test(employee.eselon.trim());
+    const senior = /^II(?:\.|$)/i.test(employee.eselon.trim());
     const alreadyAssigned = signers.some((signer) => signer.pegawai_id === employee.id);
     return (employee.aktif && senior) || alreadyAssigned;
   });
