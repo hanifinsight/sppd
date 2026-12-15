@@ -169,7 +169,7 @@ export default function PerjalananClient({
       trip.tanggal_kembali >= form.tanggal_berangkat
     );
   };
-  const isEselonII = (signer: SignerOption) => /eselon\s*ii|jabatan pimpinan tinggi pratama|sekretaris daerah|asisten|kepala dinas|kepala badan|staf ahli/i.test(signer.jabatan);
+  const isEselonII = (signer: SignerOption) => /^II(?:\.|$)/i.test(signer.eselon.trim());
   const eligibleSigners = (participantIds: string[]) => signers.filter((signer) => !participantIds.includes(signer.pegawai_id) || isEselonII(signer));
   const activeSigners = signers;
 
@@ -257,8 +257,7 @@ export default function PerjalananClient({
       const signer = signers.find((item) => item.id === form.penandatangan_sp_id);
       if (!signer) return setFormError("Pilih penandatangan SP yang aktif.");
       const signerIsParticipant = form.peserta_ids.includes(signer.pegawai_id);
-      const isEselonII = /eselon\\s*ii|jabatan pimpinan tinggi pratama|sekretaris daerah|asisten|kepala dinas|kepala badan|staf ahli/i.test(signer.jabatan);
-      if (signerIsParticipant && !isEselonII) return setFormError("Penandatangan SP tidak boleh menjadi peserta perjalanan dinas, kecuali pejabat Eselon II.");
+       if (signerIsParticipant && !isEselonII(signer)) return setFormError("Penandatangan SP tidak boleh menjadi peserta perjalanan dinas, kecuali pejabat Eselon II.");
     }
     if (!form.tanggal_berangkat || !form.tanggal_kembali || !form.tanggal_acara_mulai || !form.tanggal_acara_selesai) return setFormError("Lengkapi tanggal perjalanan dan tanggal acara.");
     if (form.tanggal_kembali < form.tanggal_berangkat) return setFormError("Tanggal kembali tidak boleh sebelum tanggal berangkat.");
