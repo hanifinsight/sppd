@@ -1,4 +1,4 @@
--- Narrow, authenticated directory for active Eselon II SP signers across all OPD sections.
+-- Narrow, authenticated directory for configured SP signers across all OPD sections.
 -- Mirrors the security-definer pattern used by sppd_daftar_pegawai_peserta:
 -- only the minimum fields required by the SP signer dropdown are returned.
 
@@ -48,7 +48,7 @@ begin
     and pd.aktif = true
     and pg.aktif = true
     and mj.aktif = true
-    and trim(coalesce(mj.eselon, '')) ~* '^II([.]|$)'
+    and trim(coalesce(mj.eselon, '')) <> ''
   order by pg.nama;
 end;
 $function$;
