@@ -92,7 +92,7 @@ export default function PengelolaClient({
   }), [managers, employees, sections, activities, search, roleFilter]);
 
   const eligibleSigners = employees.filter((employee) => {
-    const senior = employee.eselon.startsWith("II") || employee.eselon.startsWith("III");
+    const senior = /^II(?:\\.|$)/i.test(employee.eselon.trim());
     const alreadyAssigned = signers.some((signer) => signer.pegawai_id === employee.id);
     return (employee.aktif && senior) || alreadyAssigned;
   });
@@ -467,7 +467,7 @@ export default function PengelolaClient({
           })}</div>
         </div>
       </section>
-      <div className="official-signer-caption"><ShieldCheck size={14}/> Daftar penandatangan SP hanya menampilkan pegawai aktif dengan referensi jabatan eselon II/III serta pejabat yang sudah terdaftar.</div>
+      <div className="official-signer-caption"><ShieldCheck size={14}/> Daftar penandatangan SP hanya menampilkan pegawai aktif dengan referensi jabatan Eselon II serta pejabat yang sudah terdaftar.</div>
     </>}
 
     {modal === "manager" && <div className="master-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
@@ -495,7 +495,7 @@ export default function PengelolaClient({
             <div className="master-field full"><label htmlFor="signer-employee">Nama pegawai *</label><select id="signer-employee" value={signerForm.pegawai_id} onChange={(e) => {
               const employee = employees.find((item) => item.id === e.target.value);
               setSignerForm({ pegawai_id: e.target.value, jabatan_dokumen: employee ? (employee.nomenklatur_jabatan || employee.jabatan) : "" });
-            }} required><option value="">Pilih pejabat</option>{eligibleSigners.map((employee) => <option value={employee.id} key={employee.id}>{employee.nama} — {employee.eselon ? "Eselon " + employee.eselon : "Pejabat terdaftar"}</option>)}</select><span className="field-hint">Pilihan utama berasal dari pegawai dengan eselon II/III.</span></div>
+            }} required><option value="">Pilih pejabat</option>{eligibleSigners.map((employee) => <option value={employee.id} key={employee.id}>{employee.nama} — {employee.eselon ? "Eselon " + employee.eselon : "Pejabat terdaftar"}</option>)}</select><span className="field-hint">Pilihan hanya berasal dari pegawai dengan Eselon II.</span></div>
             <div className="master-field full"><label htmlFor="signer-title">Jabatan pada dokumen *</label><input id="signer-title" value={signerForm.jabatan_dokumen} onChange={(e) => setSignerForm({ ...signerForm, jabatan_dokumen: e.target.value })} placeholder="Contoh: a.n. Sekretaris Daerah, Asisten ..." maxLength={180} required/><span className="field-hint">Teks ini digunakan sebagai snapshot jabatan untuk dokumen SP.</span></div>
           </div>
           {formError && <div className="master-form-error" role="alert">{formError}</div>}
