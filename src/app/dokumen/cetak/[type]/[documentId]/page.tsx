@@ -109,7 +109,7 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
 
  return <main className={styles.screen}>
   <div className={styles.toolbar}><a href="/dokumen">← Kembali ke dokumen</a><PrintActions/></div>
-  {type==="sp"&&<section className={styles.paper}>
+  {type==="sp"&&<section className={`${styles.paper} ${styles.spPaper}`}>
    <Header/><div className={styles.spTitleBlock}><h1 className={styles.title}>SURAT TUGAS</h1><p className={styles.docNumber}>Nomor : {number||"\u00A0"}</p></div>
    <div className={styles.signerIntro}><Line label="Nama"><b>{spSigner.name}</b></Line><Line label="Jabatan">{spSigner.job||"—"}</Line></div>
    <h2 className={styles.command}>MEMERINTAHKAN</h2>
