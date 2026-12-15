@@ -74,7 +74,7 @@
 .receipt .total td{font-weight:700;height:auto;min-height:12mm;vertical-align:middle;padding:2mm}
 .receipt .total .wordsCell{text-align:left;font-weight:400!important;font-style:normal;font-size:8.2pt;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:break-word;min-width:0;padding:1.5mm 2mm}
 .receiptDate{height:3mm;box-sizing:border-box;width:calc((100% - 10mm)/3);margin:2mm 0 0 auto;padding:0;text-align:center}
-.receiptSigns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;margin-top:0;text-align:center;font-size:8.2pt}
+.receiptSigns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;margin-top:-5mm;text-align:center;font-size:8.2pt}
 .receiptSigns>div{display:flex;flex-direction:column;align-items:center;min-height:48mm}
 .receiptSigns span{min-height:5mm;display:flex;align-items:flex-start;justify-content:center;width:100%;text-align:center}.receiptSigns b{line-height:1.35}.receiptSigns>div>b:first-child{height:8mm;min-height:8mm;display:flex;align-items:center;justify-content:center;width:100%;text-align:center}.receiptSigns>div>b:nth-child(2){height:8mm;min-height:8mm;display:flex;align-items:center;justify-content:center;width:100%;text-align:center}.receiptSigns .receiptSignGap{height:23mm;flex:0 0 23mm}
 @page{size:A4 portrait;margin:0}
