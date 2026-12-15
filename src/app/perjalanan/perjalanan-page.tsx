@@ -36,7 +36,7 @@ export default async function PerjalananPage({ startNew = false }: { startNew?: 
   const isAdmin = profile.role === "admin";
   const [
     activityResult, sectionResult, budgetResult, accountResult, summaryResult,
-    employeeResult, signerResult, kpaResult, tripResult, spDocumentResult, sppdDocumentResult, participantResult,
+    employeeResult, signerResult, masterJobResult, kpaResult, tripResult, spDocumentResult, sppdDocumentResult, participantResult,
     companionResult, otherCostResult, rateResult
   ] = await Promise.all([
     supabase.from("kegiatan")
@@ -52,6 +52,7 @@ export default async function PerjalananPage({ startNew = false }: { startNew?: 
       .select("id,bagian_id,nama,nip,status_kepegawaian,pangkat_golongan,jabatan,aktif")
       .eq("aktif", true).order("nama"),
     supabase.rpc("sppd_daftar_penandatangan_sp"),
+    supabase.from("master_jabatan").select("nama,eselon").eq("aktif", true),
     supabase.from("pejabat_pengelola")
       .select("id,pegawai_id,bagian_id")
       .eq("jenis_peran", "KPA").eq("aktif", true),
@@ -73,6 +74,7 @@ export default async function PerjalananPage({ startNew = false }: { startNew?: 
   const accountRows = (accountResult.data ?? []) as DbRow[];
   const sectionMap = new Map(sectionRows.map((row) => [row.id, row.nama_bagian]));
   const employeeMap = new Map(employeeRows.map((row) => [row.id, row]));
+  const eselonByJob = new Map(((masterJobResult.data ?? []) as DbRow[]).map((row) => [String(row.nama ?? "").trim().toLowerCase(), String(row.eselon ?? "")]));
   const accountMap = new Map(accountRows.map((row) => [row.id, row]));
   const summaryMap = new Map(((summaryResult.data ?? []) as DbRow[]).map((row) => [row.anggaran_id, row]));
 
@@ -107,6 +109,7 @@ export default async function PerjalananPage({ startNew = false }: { startNew?: 
     status_kepegawaian: row.status_kepegawaian,
     pangkat_golongan: row.pangkat_golongan ?? "",
     jabatan: row.jabatan ?? "",
+    eselon: eselonByJob.get(String(row.jabatan ?? "").trim().toLowerCase()) ?? "",
   }));
 
   const signers: SignerOption[] = ((signerResult.data ?? []) as DbRow[]).map((row) => ({
