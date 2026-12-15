@@ -49,7 +49,7 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
   db.from("master_pangkat_golongan").select("nama,urutan").eq("aktif",true)
  ]);
  let spOfficialRow:R|null=null;
- if(type==="sp"){const {data}=await db.from("pejabat_dokumen").select("id,pegawai_id").eq("id",doc.penandatangan_id).maybeSingle();spOfficialRow=data as R|null;}
+ if(type==="sp"){const {data}=await db.from("pejabat_dokumen").select("id,pegawai_id,jabatan_dokumen").eq("id",doc.penandatangan_id).maybeSingle();spOfficialRow=data as R|null;}
  const rawPeople=(pRes.data??[]) as R[];
  const participantIds=rawPeople.map(p=>v(p.id));
  const [rateRes,accountRes]=await Promise.all([
@@ -94,7 +94,8 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
  const pptkCurrent=official(pptkRow);
   const pptk={...pptkCurrent,name:v(doc.nama_pptk_snapshot)||pptkCurrent.name,nip:v(doc.nip_pptk_snapshot)||pptkCurrent.nip,job:v(doc.jabatan_pptk_snapshot)||pptkCurrent.job};
   const bpp=official(bppRow);
- const spSigner=official(spOfficialRow??undefined,type==="sp"?v(doc.nama_penandatangan_snapshot):"",type==="sp"?v(doc.jabatan_snapshot):"");
+ const spSignerBase=official(spOfficialRow??undefined,type==="sp"?v(doc.nama_penandatangan_snapshot):"",type==="sp"?v(doc.jabatan_snapshot):"");
+ const spSigner={...spSignerBase,job:v(spOfficialRow?.jabatan_dokumen)||v(doc.jabatan_snapshot)||spSignerBase.job};
  const spSignerIsSekda=/sekretaris\s+daerah/i.test(spSigner.job);
  const spSignerIsEselonII=!spSignerIsSekda&&/^II(?:\.|$)/i.test(spSigner.eselon.trim());
  const spSignerIsEselonIII=/^III(?:\.|$)/i.test(spSigner.eselon.trim());
