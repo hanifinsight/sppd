@@ -170,13 +170,13 @@ export default function PerjalananClient({
     );
   };
   const eselonRank = (value: string) => {
-    const normalized = value.trim().toUpperCase().replace(/\\s+/g, "").replace(/-/g, ".");
-    const match = normalized.match(/^(IV|III|II|I)(?:\\.?([AB]))?$/);
+    const normalized = value.trim().toUpperCase().replace(/\s+/g, "").replace(/-/g, ".");
+    const match = normalized.match(/^(IV|III|II|I)(?:\.?([AB]))?$/);
     if (!match) return null;
     const base = ({ I: 100, II: 200, III: 300, IV: 400 } as Record<string, number>)[match[1]];
     return base + (match[2] === "A" ? 1 : match[2] === "B" ? 2 : 0);
   };
-  const isEselonII = (signer: SignerOption) => /^II(?:\\.|$)/i.test(signer.eselon.trim());
+  const isEselonII = (signer: SignerOption) => /^II(?:\.|$)/i.test(signer.eselon.trim());
   const eligibleSigners = (participantIds: string[]) => {
     const participantRanks = employees
       .filter((person) => participantIds.includes(person.id))
