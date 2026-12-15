@@ -73,7 +73,7 @@
 .receipt .costRow td{height:auto;padding:1mm 1.5mm;vertical-align:middle;line-height:1.15;font-size:8pt}
 .receipt .total td{font-weight:700;height:auto;min-height:12mm;vertical-align:middle;padding:2mm}
 .receipt .total .wordsCell{text-align:left;font-weight:400!important;font-style:normal;font-size:8.2pt;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:break-word;min-width:0;padding:1.5mm 2mm}
-.receiptDate{height:8mm;text-align:right;margin:4mm 8mm 1mm 0}
+.receiptDate{height:8mm;text-align:right;margin:4mm 18mm 1mm 0}
 .receiptSigns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5mm;margin-top:1mm;text-align:center;font-size:8.2pt}
 .receiptSigns>div{display:flex;flex-direction:column;align-items:center;min-height:48mm}
 .receiptSigns span{min-height:5mm}.receiptSigns b{line-height:1.35}.receiptSigns .receiptSignGap{height:23mm}
