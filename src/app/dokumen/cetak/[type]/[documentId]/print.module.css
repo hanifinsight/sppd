@@ -126,3 +126,5 @@
 .spPaper .title,.spPaper .docNumber,.spPaper .signerIntro,.spPaper .line,.spPaper .command,.spPaper .spGrid,.spPaper .closing,.spPaper .spSign{font-family:Arial,Helvetica,sans-serif;font-size:12pt}
 .sppdPaper .title,.sppdPaper .spdMeta,.sppdPaper .spdMeta>div,.sppdPaper .spd,.sppdPaper .spd td,.sppdPaper .spd .companionTable,.sppdPaper .spd .companionTable th,.sppdPaper .spd .companionTable td,.sppdPaper .spdSign{font-family:Arial,Helvetica,sans-serif;font-size:12pt}
 
+
+.receipt .representasiNominal{display:block;margin-top:.7mm;font-size:7pt;line-height:1.15;color:#333;font-weight:400;white-space:normal;}
