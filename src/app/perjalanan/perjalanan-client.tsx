@@ -23,7 +23,7 @@ export type TripRecord = {
   status: string; penandatangan_sp_id: string; kpa_sppd_id: string; created_at: string;
   nama_kegiatan: string; kode_kegiatan: string; nama_bagian: string;
   nama_peserta: string[]; peserta_ids: string[]; pengikut: CompanionRecord[];
-  bbm: number; tol: number; penginapan: number;
+  bbm: number; tol: number; penginapan: number; uang_representasi_aktif: boolean;
 };
 type TripForm = {
   kegiatan_id: string; anggaran_id: string; jenis_perjalanan: "luar_kota" | "dalam_kota";
@@ -32,7 +32,7 @@ type TripForm = {
   tempat_berangkat: string; tempat_tujuan: string; provinsi_tujuan: string;
   tanggal_berangkat: string; tanggal_kembali: string; alat_angkut: string;
   penandatangan_sp_id: string; peserta_ids: string[]; pengikut: CompanionRecord[];
-  bbm: string; tol: string; penginapan: string;
+  bbm: string; tol: string; penginapan: string; uang_representasi_aktif: boolean;
 };
 type ValidationResult = { valid: boolean; errors: string[]; warnings: string[]; jumlah_peserta?: number; jumlah_hari?: number };
 type IssueForm = { nomor_sp: string; nomor_sppd: string; tanggal_sp: string; tanggal_sppd: string; tanggal_penerimaan: string; penandatangan_sp_id: string };
@@ -55,7 +55,7 @@ const emptyForm = (province: string, activityId = ""): TripForm => ({
   tanggal_acara_selesai: "", lokasi_acara: "", maksud_perjalanan: "",
   tempat_berangkat: "", tempat_tujuan: "", provinsi_tujuan: province,
   tanggal_berangkat: "", tanggal_kembali: "", alat_angkut: "",
-  penandatangan_sp_id: "", peserta_ids: [], pengikut: [], bbm: "0", tol: "0", penginapan: "0"
+  penandatangan_sp_id: "", peserta_ids: [], pengikut: [], bbm: "0", tol: "0", penginapan: "0", uang_representasi_aktif: false
 });
 
 export default function PerjalananClient({
@@ -222,7 +222,7 @@ export default function PerjalananClient({
       provinsi_tujuan: trip.provinsi_tujuan, tanggal_berangkat: trip.tanggal_berangkat,
       tanggal_kembali: trip.tanggal_kembali, alat_angkut: trip.alat_angkut,
       penandatangan_sp_id: trip.penandatangan_sp_id, peserta_ids: trip.peserta_ids,
-      pengikut: trip.pengikut, bbm: String(trip.bbm), tol: String(trip.tol), penginapan: String(trip.penginapan)
+      pengikut: trip.pengikut, bbm: String(trip.bbm), tol: String(trip.tol), penginapan: String(trip.penginapan), uang_representasi_aktif: trip.uang_representasi_aktif
     });
     setFormError("");
     setParticipantSearch("");
@@ -310,7 +310,7 @@ export default function PerjalananClient({
         maksud_perjalanan: form.maksud_perjalanan.trim(), tempat_berangkat: form.tempat_berangkat.trim(),
         tempat_tujuan: form.tempat_tujuan.trim(), provinsi_tujuan: form.provinsi_tujuan,
         tanggal_berangkat: form.tanggal_berangkat, tanggal_kembali: form.tanggal_kembali,
-        alat_angkut: form.alat_angkut.trim(),
+        alat_angkut: form.alat_angkut.trim(), uang_representasi_aktif: form.uang_representasi_aktif,
         ...(editingTrip?.status === "published" ? {
           penandatangan_sp_id: form.penandatangan_sp_id,
           tanggal_sp: form.tanggal_sp,
@@ -333,9 +333,28 @@ export default function PerjalananClient({
       if (error) throw new Error(error.message);
       const tripId = String(data);
       const { error: managerError } = await supabase.from("perjalanan_dinas").update({
-        kpa_sppd_id: selectedKpa.id
+        kpa_sppd_id: selectedKpa.id,
+        uang_representasi_aktif: form.uang_representasi_aktif
       }).eq("id", tripId);
       if (managerError) throw new Error("Perjalanan tersimpan, tetapi pengaturan KPA gagal ditautkan: " + managerError.message);
+      if (form.uang_representasi_aktif) {
+        const year = Number(form.tanggal_berangkat.slice(0, 4));
+        const dayCount = Math.floor((new Date(form.tanggal_kembali + "T00:00:00").getTime() - new Date(form.tanggal_berangkat + "T00:00:00").getTime()) / 86400000) + 1;
+        const { data: rates, error: rateError } = await supabase.from("tarif_uang_representasi").select("kelompok_pegawai,nominal").eq("tahun_anggaran", year).eq("jenis_perjalanan", selectedBudget.kode_rekening === "5.1.02.04.001.00003" ? "dalam_kota" : "luar_kota").eq("aktif", true);
+        if (rateError) throw new Error("Tarif uang representasi gagal dibaca: " + rateError.message);
+        const rateMap = new Map((rates ?? []).map((r: { kelompok_pegawai: string; nominal: number }) => [r.kelompok_pegawai, Number(r.nominal)]));
+        const eligible = employees.filter(person => form.peserta_ids.includes(person.id) && /^(I|II)(?:\.|$)/i.test(person.eselon.trim()));
+        const total = eligible.reduce((sum, person) => sum + (rateMap.get(/^I(?:\.|$)/i.test(person.eselon.trim()) ? "Eselon I" : "Eselon II") ?? 0) * dayCount, 0);
+        if (total > 0) {
+          const { error } = await supabase.from("perjalanan_biaya_lain").upsert({ perjalanan_id: tripId, jenis_biaya: "uang_representasi", nominal: total, keterangan: "Otomatis untuk peserta Eselon I dan II sesuai tarif dan jumlah hari." }, { onConflict: "perjalanan_id,jenis_biaya" });
+          if (error) throw new Error("Uang representasi gagal disimpan: " + error.message);
+        } else {
+          await supabase.from("perjalanan_biaya_lain").delete().eq("perjalanan_id", tripId).eq("jenis_biaya", "uang_representasi");
+        }
+      } else {
+        const { error } = await supabase.from("perjalanan_biaya_lain").delete().eq("perjalanan_id", tripId).eq("jenis_biaya", "uang_representasi");
+        if (error) throw new Error("Uang representasi gagal dinonaktifkan: " + error.message);
+      }
       setShowForm(false);
       setEditingTrip(null);
       setNotice(editingTrip?.status === "published" ? "Seluruh data perjalanan terbit berhasil diperbarui. Komitmen anggaran dihitung ulang." : editingTrip ? "Draf perjalanan berhasil diperbarui." : "Draf perjalanan berhasil dibuat.");
@@ -624,6 +643,12 @@ export default function PerjalananClient({
                   <label className="trip-field">Biaya BBM (Rp)<input inputMode="numeric" value={form.bbm} onChange={(event) => updateForm("bbm", digits(event.target.value))} placeholder="0" /></label>
                   <label className="trip-field">Biaya tol (Rp)<input inputMode="numeric" value={form.tol} onChange={(event) => updateForm("tol", digits(event.target.value))} placeholder="0" /></label>
                   <label className="trip-field">Biaya penginapan (Rp)<input inputMode="numeric" value={form.penginapan} onChange={(event) => updateForm("penginapan", digits(event.target.value))} placeholder="0" /></label>
+                  <label className="trip-field">Uang representasi
+                    <select value={form.uang_representasi_aktif ? "ya" : "tidak"} onChange={(event) => updateForm("uang_representasi_aktif", event.target.value === "ya")}>
+                      <option value="tidak">Tidak</option><option value="ya">Ya</option>
+                    </select>
+                    <small className="trip-field-note">Jika Ya, hanya peserta Eselon I dan II yang dihitung otomatis.</small>
+                  </label>
                 </div>
               </section>
             </div>
