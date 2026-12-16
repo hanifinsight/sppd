@@ -5,7 +5,7 @@ import styles from "./print.module.css";
 
 export const dynamic = "force-dynamic";
 type R = Record<string, any>;
-type Person = { id:string; name:string; nip:string; rank:string; job:string; days:number; rate:number; amount:number };
+type Person = { id:string; name:string; nip:string; rank:string; job:string; days:number; rate:number; amount:number; representasi:number };
 const v=(x:unknown)=>x==null?"":String(x);
 const date=(x:string)=>x?new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date(x+"T00:00:00")):"—";
 const range=(a:string,b:string)=>!a?"—":a===b?date(a):date(a)+" s.d. "+date(b);
@@ -35,7 +35,7 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
   : await db.from("dokumen_sppd").select("id,perjalanan_id,nomor_sppd,tanggal_terbit,ppk_id,nama_ppk_snapshot,jabatan_ppk_snapshot,pptk_pengelola_id,nama_pptk_snapshot,nip_pptk_snapshot,jabatan_pptk_snapshot").eq("id",documentId).maybeSingle();
  const doc=docQuery.data as R|null;
  if(!doc)notFound();
- const {data:tripData}=await db.from("perjalanan_dinas").select("id,kegiatan_id,anggaran_id,jenis_perjalanan,nomor_undangan,maksud_perjalanan,lokasi_acara,tanggal_acara_mulai,tanggal_acara_selesai,tempat_berangkat,tempat_tujuan,provinsi_tujuan,tanggal_berangkat,tanggal_kembali,tanggal_penerimaan,alat_angkut,status,kpa_sppd_id").eq("id",doc.perjalanan_id).maybeSingle();
+ const {data:tripData}=await db.from("perjalanan_dinas").select("id,kegiatan_id,anggaran_id,jenis_perjalanan,uang_representasi_aktif,nomor_undangan,maksud_perjalanan,lokasi_acara,tanggal_acara_mulai,tanggal_acara_selesai,tempat_berangkat,tempat_tujuan,provinsi_tujuan,tanggal_berangkat,tanggal_kembali,tanggal_penerimaan,alat_angkut,status,kpa_sppd_id").eq("id",doc.perjalanan_id).maybeSingle();
  const trip=tripData as R|null;
  if(!trip||trip.status!=="published")notFound();
 
@@ -52,9 +52,9 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
  if(type==="sp"){const {data}=await db.from("pejabat_dokumen").select("id,pegawai_id,jabatan_dokumen").eq("id",doc.penandatangan_id).maybeSingle();spOfficialRow=data as R|null;}
  const rawPeople=(pRes.data??[]) as R[];
  const participantIds=rawPeople.map(p=>v(p.id));
- const [rateRes,accountRes]=await Promise.all([
+ const [rateRes,accountRes,reprRateRes]=await Promise.all([
   participantIds.length?db.from("perjalanan_biaya_peserta").select("perjalanan_peserta_id,jumlah_hari,tarif_snapshot,total_uang_harian").in("perjalanan_peserta_id",participantIds):Promise.resolve({data:[]}),
-  bRes.data?.rekening_id?db.from("rekening_belanja").select("kode_rekening,nama_rekening").eq("id",bRes.data.rekening_id).maybeSingle():Promise.resolve({data:null})
+  bRes.data?.rekening_id?db.from("rekening_belanja").select("kode_rekening,nama_rekening").eq("id",bRes.data.rekening_id).maybeSingle():Promise.resolve({data:null}), db.from("tarif_uang_representasi").select("kelompok_pegawai,nominal").eq("tahun_anggaran",Number(v(trip.tanggal_berangkat).slice(0,4))).eq("jenis_perjalanan",v(trip.jenis_perjalanan)).eq("aktif",true)
  ]);
  const rateMap=new Map(((rateRes.data??[]) as R[]).map(r=>[r.perjalanan_peserta_id,r]));
  const duration=days(v(trip.tanggal_berangkat),v(trip.tanggal_kembali));
@@ -82,7 +82,9 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
  const rankOrder=new Map(((rankMasterRes.data??[]) as R[]).map(r=>[v(r.nama).trim().toLowerCase(),Number(r.urutan)]));
  const rankPosition=(rank:string)=>{const exact=rankOrder.get(rank.trim().toLowerCase());if(exact!==undefined)return exact;const match=rank.match(/\(([IVX]+)\s*\/\s*([a-e])\)/i);if(!match)return 0;const roman=match[1].toUpperCase();const level=roman==="IV"?4:roman==="III"?3:roman==="II"?2:roman==="I"?1:0;return level*10+"abcde".indexOf(match[2].toLowerCase());};
  const nipParts=(nip:string)=>{const digits=nip.replace(/\D/g,"");return digits.length===18?{birth:digits.slice(0,8),tmt:digits.slice(8,14)}:{birth:"99999999",tmt:"999999"};};
- const people:Person[]=rawPeople.map(p=>{const r=rateMap.get(p.id);return{id:v(p.id),name:v(p.nama_snapshot)||"—",nip:v(p.nip_snapshot),rank:v(p.pangkat_snapshot),job:v(employeeMap.get(p.pegawai_id)?.nomenklatur_jabatan)||"—",days:Number(r?.jumlah_hari??duration),rate:Number(r?.tarif_snapshot??0),amount:Number(r?.total_uang_harian??0)};}).sort((a,b)=>{const rankDiff=rankPosition(b.rank)-rankPosition(a.rank);if(rankDiff)return rankDiff;const an=nipParts(a.nip),bn=nipParts(b.nip);if(an.tmt!==bn.tmt)return an.tmt.localeCompare(bn.tmt);if(an.birth!==bn.birth)return an.birth.localeCompare(bn.birth);return a.name.localeCompare(b.name,"id");});
+ const reprRateByGroup=new Map(((reprRateRes.data??[]) as R[]).map(r=>[v(r.kelompok_pegawai),Number(r.nominal||0)]));
+ const reprEnabled=Boolean(trip.uang_representasi_aktif);
+ const people:Person[]=rawPeople.map(p=>{const r=rateMap.get(p.id);const employee=employeeMap.get(p.pegawai_id);const job=v(employee?.nomenklatur_jabatan)||v(employee?.jabatan);const eselon=jobEselonMap.get(job.trim().toLowerCase())||jobEselonMap.get(v(employee?.jabatan).trim().toLowerCase())||"";const group=/^I(?:\.|$)/i.test(eselon.trim())?"Eselon I":/^II(?:\.|$)/i.test(eselon.trim())?"Eselon II":"";const representasi=reprEnabled&&group?(reprRateByGroup.get(group)??0)*Number(r?.jumlah_hari??duration):0;return{id:v(p.id),name:v(p.nama_snapshot)||"—",nip:v(p.nip_snapshot),rank:v(p.pangkat_snapshot),job:job||"—",days:Number(r?.jumlah_hari??duration),rate:Number(r?.tarif_snapshot??0),amount:Number(r?.total_uang_harian??0),representasi};}).sort((a,b)=>{const rankDiff=rankPosition(b.rank)-rankPosition(a.rank);if(rankDiff)return rankDiff;const an=nipParts(a.nip),bn=nipParts(b.nip);if(an.tmt!==bn.tmt)return an.tmt.localeCompare(bn.tmt);if(an.birth!==bn.birth)return an.birth.localeCompare(bn.birth);return a.name.localeCompare(b.name,"id");});
  const official=(row:R|undefined,name="",job="")=>{const e=row?employeeMap.get(row.pegawai_id):undefined;const resolvedJob=v(e?.nomenklatur_jabatan)||v(e?.jabatan)||job;const eselon=jobEselonMap.get(resolvedJob.trim().toLowerCase())||jobEselonMap.get(v(e?.jabatan).trim().toLowerCase())||jobEselonMap.get(job.trim().toLowerCase())||"";return{name:name||v(e?.nama)||"—",nip:v(e?.nip),rank:v(e?.pangkat_golongan),job:resolvedJob,eselon};};
  const kpaRow=managerRows.find(r=>v(r.id)===(type!=="sp"?v(doc.ppk_id):v(trip.kpa_sppd_id)))??managerRows.find(r=>v(r.jenis_peran).trim().toUpperCase()==="KPA"&&v(r.bagian_id)===sectionId);
  const pptkRow=(documentPptk&&v(documentPptk.jenis_peran).trim().toUpperCase()==="PPTK"?documentPptk:null)
@@ -107,8 +109,8 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
  const costRows=(costRes.data??[]) as R[];
  const sum=(match:(kind:string)=>boolean)=>costRows.filter(c=>match(v(c.jenis_biaya).toLowerCase())).reduce((s,c)=>s+Number(c.nominal||0),0);
  const bbm=sum(s=>s.includes("bbm")||s.includes("tiket")),tol=sum(s=>s.includes("tol")),hotel=sum(s=>s.includes("hotel")||s.includes("penginapan"));
- const uh=people.reduce((s,p)=>s+p.amount,0),total=uh+bbm+tol+hotel;
- const otherRows=costRows.filter(c=>!["bbm","tiket","tol","hotel","penginapan"].some(k=>v(c.jenis_biaya).toLowerCase().includes(k)));
+ const uh=people.reduce((s,p)=>s+p.amount,0),representasi=people.reduce((s,p)=>s+p.representasi,0),total=uh+representasi+bbm+tol+hotel;
+ const otherRows=costRows.filter(c=>!["bbm","tiket","tol","hotel","penginapan","uang_representasi"].some(k=>v(c.jenis_biaya).toLowerCase().includes(k)));
  const companions=((cRes.data??[]) as R[]).filter(p=>[p.nama,p.tanggal_lahir,p.keterangan].some(value=>v(value).trim()!=="")),isCity=v(trip.jenis_perjalanan)==="dalam_kota",sectionName=v(sectionRes.data?.nama_bagian);
  const account=accountRes.data as R|null;
  const travelCostType=v(account?.kode_rekening).trim()==="5.1.02.04.001.00001"
@@ -150,7 +152,7 @@ export default async function PrintPage({params}:{params:Promise<{type:string;do
    </section>}
    {type==="penerimaan"&&<section className={`${styles.paper} ${styles.receiptPaper}`}><h1 className={styles.receiptTitle}>{isCity?"PENERIMAAN PERJALANAN DINAS DALAM KOTA":"PENERIMAAN PERJALANAN DINAS BIASA"}</h1><div className={styles.receiptSub}><b>{(v(trip.maksud_perjalanan)||"—").toLocaleUpperCase("id-ID")}</b><b>KE {v(trip.tempat_tujuan).toLocaleUpperCase("id-ID")}</b><b>TANGGAL {range(v(trip.tanggal_berangkat),v(trip.tanggal_kembali)).toLocaleUpperCase("id-ID")}</b></div>
     <table className={styles.receipt}><colgroup><col className={styles.receiptColNo}/><col className={styles.receiptColName}/><col className={styles.receiptColGol}/><col className={styles.receiptColDays}/><col className={styles.receiptColNominal}/><col className={styles.receiptColAmount}/><col className={styles.receiptColSignNo}/><col className={styles.receiptColSign}/></colgroup><thead><tr><th>No</th><th>Nama</th><th>Gol</th><th>Jml<br/>Hari</th><th>Nominal</th><th>Penerimaan</th><th colSpan={2}>Tanda Tangan</th></tr></thead><tbody>
-     {people.map((p,i)=><tr key={p.id}><td>{i+1}</td><td className={styles.nameCell}>{p.name}<small>NIP. {p.nip||"—"}</small></td><td>{p.rank.match(/\(([^)]+)\)/)?.[1]||p.rank||"—"}</td><td>{p.days}</td><td>{p.rate?"Rp "+rupiah(p.rate):"—"}</td><td>{p.amount?"Rp "+rupiah(p.amount):"—"}</td><td className={styles.receiptSignatureNumber}>{i+1}</td><td className={styles.receiptSignatureCell}></td></tr>)}
+     {people.map((p,i)=><tr key={p.id}><td>{i+1}</td><td className={styles.nameCell}>{p.name}<small>NIP. {p.nip||"—"}</small></td><td>{p.rank.match(/\(([^)]+)\)/)?.[1]||p.rank||"—"}</td><td>{p.days}</td><td>{p.rate?"Rp "+rupiah(p.rate):"—"}{p.representasi>0&&<small className={styles.representasiNominal}>Representasi: Rp {rupiah(p.representasi)}</small>}</td><td>{p.amount+p.representasi>0?"Rp "+rupiah(p.amount+p.representasi):"—"}</td><td className={styles.receiptSignatureNumber}>{i+1}</td><td className={styles.receiptSignatureCell}></td></tr>)}
      {[["BBM/Tiket",bbm],["TOL",tol],["Penginapan/Hotel",hotel],...otherRows.map(r=>[v(r.jenis_biaya),Number(r.nominal||0)])].map((r,i)=><tr key={i} className={styles.costRow}><td></td><td colSpan={4} className={styles.costLabel}>{r[0]}</td><td>{Number(r[1])?"Rp "+rupiah(Number(r[1])):"—"}</td><td colSpan={2}></td></tr>)}
      <tr className={styles.total}><td colSpan={5}>Jumlah</td><td>Rp {rupiah(total)}</td><td colSpan={2} className={styles.wordsCell}>Terbilang: {terbilang(total).replace(/^./,c=>c.toUpperCase()).replace(/rupiah$/,"Rupiah")}</td></tr>
     </tbody></table>
