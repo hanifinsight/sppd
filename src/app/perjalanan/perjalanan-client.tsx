@@ -10,8 +10,8 @@ import { createClient } from "@/lib/supabase/client";
 
 export type ActivityOption = { id: string; bagian_id: string; kode: string; nama: string; tahun: number; nama_bagian: string };
 export type BudgetOption = { id: string; kegiatan_id: string; pagu_awal: number; pagu_tersedia: number; komitmen_aktif: number; kode_rekening: string; nama_rekening: string };
-export type EmployeeOption = { id: string; bagian_id: string; nama: string; nip: string; status_kepegawaian: string; pangkat_golongan: string; jabatan: string };
-export type SignerOption = { id: string; pegawai_id: string; nama: string; jabatan: string; bagian_id: string | null };
+export type EmployeeOption = { id: string; bagian_id: string; nama: string; nip: string; status_kepegawaian: string; pangkat_golongan: string; jabatan: string; eselon: string };
+export type SignerOption = { id: string; pegawai_id: string; nama: string; jabatan: string; bagian_id: string | null; eselon: string };
 export type KpaOption = { id: string; bagian_id: string | null; nama: string };
 export type CompanionRecord = { nama: string; tanggal_lahir: string; keterangan: string };
 export type TripRecord = {
@@ -169,9 +169,26 @@ export default function PerjalananClient({
       trip.tanggal_kembali >= form.tanggal_berangkat
     );
   };
-  const isEselonII = (signer: SignerOption) => /eselon\s*ii|jabatan pimpinan tinggi pratama|sekretaris daerah|asisten|kepala dinas|kepala badan|staf ahli/i.test(signer.jabatan);
-  const eligibleSigners = (participantIds: string[]) => signers.filter((signer) => !participantIds.includes(signer.pegawai_id) || isEselonII(signer));
-  const activeSigners = signers;
+  const eselonRank = (value: string) => {
+    const normalized = value.trim().toUpperCase().replace(/\s+/g, "").replace(/-/g, ".");
+    const match = normalized.match(/^(IV|III|II|I)(?:\.?([AB]))?$/);
+    if (!match) return null;
+    const base = ({ I: 100, II: 200, III: 300, IV: 400 } as Record<string, number>)[match[1]];
+    return base + (match[2] === "A" ? 1 : match[2] === "B" ? 2 : 0);
+  };
+  const isEselonII = (signer: SignerOption) => /^II(?:\.|$)/i.test(signer.eselon.trim());
+  const eligibleSigners = (participantIds: string[]) => {
+    const participantRanks = employees
+      .filter((person) => participantIds.includes(person.id))
+      .map((person) => eselonRank(person.eselon))
+      .filter((rank): rank is number => rank !== null);
+    const highestParticipantRank = participantRanks.length ? Math.min(...participantRanks) : null;
+    return signers.filter((signer) => {
+      const signerRank = eselonRank(signer.eselon);
+      if (highestParticipantRank !== null && (signerRank === null || signerRank > highestParticipantRank)) return false;
+      return !participantIds.includes(signer.pegawai_id) || isEselonII(signer);
+    });
+  };
 
   function updateForm<K extends keyof TripForm>(key: K, value: TripForm[K]) {
     if (key === "tanggal_berangkat") {
@@ -233,8 +250,13 @@ export default function PerjalananClient({
       }
     }
     setFormError("");
-    setForm((current) => ({ ...current, peserta_ids: current.peserta_ids.includes(id)
-      ? current.peserta_ids.filter((value) => value !== id) : [...current.peserta_ids, id] }));
+    setForm((current) => {
+      const nextParticipantIds = current.peserta_ids.includes(id)
+        ? current.peserta_ids.filter((value) => value !== id)
+        : [...current.peserta_ids, id];
+      const stillEligible = eligibleSigners(nextParticipantIds).some((signer) => signer.id === current.penandatangan_sp_id);
+      return { ...current, peserta_ids: nextParticipantIds, penandatangan_sp_id: stillEligible ? current.penandatangan_sp_id : "" };
+    });
   }
   function addCompanion() {
     setForm((current) => ({ ...current, pengikut: [...current.pengikut, { nama: "", tanggal_lahir: "", keterangan: "" }] }));
@@ -256,9 +278,7 @@ export default function PerjalananClient({
     if (editingTrip?.status === "published") {
       const signer = signers.find((item) => item.id === form.penandatangan_sp_id);
       if (!signer) return setFormError("Pilih penandatangan SP yang aktif.");
-      const signerIsParticipant = form.peserta_ids.includes(signer.pegawai_id);
-      const isEselonII = /eselon\\s*ii|jabatan pimpinan tinggi pratama|sekretaris daerah|asisten|kepala dinas|kepala badan|staf ahli/i.test(signer.jabatan);
-      if (signerIsParticipant && !isEselonII) return setFormError("Penandatangan SP tidak boleh menjadi peserta perjalanan dinas, kecuali pejabat Eselon II.");
+       if (!eligibleSigners(form.peserta_ids).some((item) => item.id === signer.id)) return setFormError("Penandatangan SP harus memiliki jenjang jabatan yang setara atau lebih tinggi daripada peserta dengan eselon tertinggi.");
     }
     if (!form.tanggal_berangkat || !form.tanggal_kembali || !form.tanggal_acara_mulai || !form.tanggal_acara_selesai) return setFormError("Lengkapi tanggal perjalanan dan tanggal acara.");
     if (form.tanggal_kembali < form.tanggal_berangkat) return setFormError("Tanggal kembali tidak boleh sebelum tanggal berangkat.");
@@ -583,11 +603,11 @@ export default function PerjalananClient({
                 </div>
               </section>}
               {editingTrip?.status === "published" && <section className="trip-form-section">
-                <div className="trip-section-title"><span>04</span><div><h3>Penandatangan Surat Perintah</h3><p>Pejabat yang menjadi peserta tidak boleh menandatangani SP sendiri, kecuali Eselon II.</p></div></div>
+                <div className="trip-section-title"><span>04</span><div><h3>Penandatangan Surat Perintah</h3><p>Jika ada peserta bereselon, penandatangan harus memiliki jenjang jabatan setara atau lebih tinggi daripada peserta dengan eselon tertinggi.</p></div></div>
                 <label className="trip-field trip-field-wide">Penandatangan SP
                   <select required value={form.penandatangan_sp_id} onChange={(event) => updateForm("penandatangan_sp_id", event.target.value)}>
                     <option value="">Pilih penandatangan SP</option>
-                    {signers.map((signer) => <option value={signer.id} key={signer.id}>{signer.nama} — {signer.jabatan}</option>)}
+                    {eligibleSigners(form.peserta_ids).map((signer) => <option value={signer.id} key={signer.id}>{signer.nama} — {signer.jabatan}</option>)}
                   </select>
                 </label>
               </section>}
