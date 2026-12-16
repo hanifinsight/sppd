@@ -128,3 +128,6 @@
 
 
 .receipt .representasiNominal{display:block;margin-top:.7mm;font-size:7pt;line-height:1.15;color:#333;font-weight:400;white-space:normal;}
+
+/* Dokumen penerimaan: seluruh teks menggunakan Arial 11 pt. */
+.receiptPaper,.receiptPaper *{font-family:Arial,Helvetica,sans-serif!important;font-size:11pt!important;}
