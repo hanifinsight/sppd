@@ -67,8 +67,9 @@
 .receiptTitle{font-size:11.5pt;margin:4mm 0 2mm}
 .receiptSub{display:flex;flex-direction:column;text-align:center;font-size:9.3pt;line-height:1.5;margin-bottom:6mm}
 .receipt{font-size:8.4pt;table-layout:fixed}.receipt th{white-space:nowrap;vertical-align:middle;padding:1.5mm 1mm;font-size:7.8pt;line-height:1.1}.receipt th:nth-child(4){white-space:normal;min-width:0;padding-left:.5mm;padding-right:.5mm;font-size:7pt;line-height:1.05}
-.receipt col.receiptColNo{width:4%}.receipt col.receiptColName{width:26%}.receipt col.receiptColGol{width:7%}.receipt col.receiptColDays{width:7%}.receipt col.receiptColNominal{width:12%}.receipt col.receiptColAmount{width:22%}.receipt col.receiptColSignNo{width:3%}.receipt col.receiptColSign{width:19%}
-.receipt td{text-align:center;height:13mm;box-sizing:border-box}.receipt .nameCell{text-align:left;padding:1.5mm 2mm;font-size:7.8pt;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}.receipt .costLabel{text-align:right}
+.receipt col.receiptColNo{width:4%}.receipt col.receiptColName{width:24%}.receipt col.receiptColGol{width:6%}.receipt col.receiptColDays{width:6%}.receipt col.receiptColNominal{width:16%}.receipt col.receiptColAmount{width:22%}.receipt col.receiptColSignNo{width:3%}.receipt col.receiptColSign{width:19%}
+.receipt td{text-align:center;height:13mm;box-sizing:border-box}
+.receipt tbody td:nth-child(5),.receipt tbody td:nth-child(6){white-space:nowrap;text-align:right;padding-left:1mm;padding-right:1.5mm;vertical-align:middle}.receipt .nameCell{text-align:left;padding:1.5mm 2mm;font-size:7.8pt;line-height:1.25;white-space:normal;overflow-wrap:anywhere;word-break:normal}.receipt .costLabel{text-align:right}
 .receipt .receiptSignatureNumber{text-align:left;padding:1.5mm 0 1.5mm 2mm;border-right:0;white-space:nowrap}
 .receipt .receiptSignatureCell{min-width:0;border-left:0}
 .receipt .costRow td{height:auto;padding:1mm 1.5mm;vertical-align:middle;line-height:1.15;font-size:8pt}
